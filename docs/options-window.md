@@ -424,7 +424,8 @@ number).
   each number; the strip as high as eight rows from eight on, the scroll bar shown from nine; the whole window on
   the screen and exactly as high at 9, 20 and 40 as at 8; at 40 a wheel notch one row, the end at 32 rows down with
   the last row inside the strip, back to the top; a made-up row's arrow opens nothing. "Among other mods": the row
-  copied is the game's Screen Size row (`ResolutionSwitchBtn`), a part planted on it stays off our copy, the game's
+  copied is the game's Screen Size row (`ResolutionSwitchBtn`; until the evening of 2026-11-18: since then a row whose
+  value follows the language's font, the changelog's Unreleased has why), a part planted on it stays off our copy, the game's
   switch is not on ours, our row taken away is back within the check. "The way back": the row's one arrow opens the
   options. "The row in every language": 11 of 11, the name and the word in the game's own rows' fonts, the word
   inside its box, the name whole.

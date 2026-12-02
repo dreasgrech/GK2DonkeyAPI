@@ -10,7 +10,25 @@ straight away; at release that heading becomes the version and date (docs/releas
 
 ## Unreleased
 
-Nothing yet.
+For players:
+
+- **Japanese, Chinese and Korean: the word in Saddle Up's row of the game's Settings window is drawn** (found
+  2026-11-18 by the user, an hour after 0.17.3 went out, on Tech Tree Search's row: an empty box where "Open" stands).
+  The row is a copy of one of the game's own rows, and the one copied was the window's first, Screen Size, whose
+  value the game keeps in its Latin font in every language (it shows numbers); that font has no Japanese, Chinese or
+  Korean letters, so the translated word could not be drawn. The row still opened the options. Read from the game's
+  files: the value of `ResolutionSwitchBtn` has `staticFont` 1 on its text style component and no per-language
+  offset part, the values of every other row have 0 and the part. Now the row copied is one whose value follows the
+  language's font (the window library's `SettingsRows.TemplateOf`), and a mark of that kind is taken off our copy
+  whatever row it came from; one log line names the row copied.
+
+Development:
+
+- **The test of the row in every language could not see it** (`Dev/TranslationTests.SettingsButtonLanguages`): it
+  compared the fonts of our row with those of the game's row it was copied from, which were the same wrong font, and
+  passed in all 11 languages. It now asks each font whether it can draw every letter of the name and of the word
+  (`HasCharacters` with the fallback fonts, the check our windows' font has), and that the word's text is not one
+  the game keeps in one font.
 
 ## 0.17.3 (GK2 Donkey API 0.45.3), 2026-11-18
 

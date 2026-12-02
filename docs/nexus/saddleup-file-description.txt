@@ -1,0 +1,6 @@
+The Saddle Up and Donkey API mods in one download, laid out as BepInEx\plugins directories.
+
+BepInEx 5 is now shipped with the game.
+Mod manager or manual install into the game folder.
+
+See the Changelog tab for changes between updates.

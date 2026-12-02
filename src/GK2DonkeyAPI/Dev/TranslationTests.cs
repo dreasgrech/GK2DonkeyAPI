@@ -1151,8 +1151,14 @@ namespace GK2DonkeyAPI
                     if (gameValue != null && value.font != gameValue.font) wrong.Add($"{id}: the word's font {(value.font != null ? value.font.name : "none")}, the game's rows' {(gameValue.font != null ? gameValue.font.name : "none")}");
                     if (wants > has + 0.5f) wrong.Add($"{id}: the word wants {wants:0} of {has:0}");
                     if (label.isTextTruncated) wrong.Add($"{id}: the row's name is cut");
+                    // The fonts can draw the words. "The same font as the game's row" was no proof: the row copied until
+                    // 2026-11-18 was the game's Resolution row, whose value the game keeps in the Latin font in every
+                    // language, so in Japanese, Chinese and Korean the word was an empty box and this test passed.
+                    if (!CanDraw(value.font, word, out string missing)) wrong.Add($"{id}: the box's font {(value.font != null ? value.font.name : "none")} can't draw \"{word}\" (missing: {missing})");
+                    if (!CanDraw(label.font, want, out missing)) wrong.Add($"{id}: the name's font {(label.font != null ? label.font.name : "none")} can't draw \"{want}\" (missing: {missing})");
+                    if (SettingsRows.TestKeepsOneFont(value)) wrong.Add($"{id}: the word's text is one the game keeps in one font in every language");
                 }
-                SelfTest.Check(checkedLanguages == ids.Count && wrong.Count == 0, $"every language ({checkedLanguages} of {ids.Count}): the row's name and the word in its box, their fonts the game's own rows', the word's width and the name whole, right at the switch{(wrong.Count > 0 ? "; NOT: " + string.Join("; ", wrong) : "")}");
+                SelfTest.Check(checkedLanguages == ids.Count && wrong.Count == 0, $"every language ({checkedLanguages} of {ids.Count}): the row's name and the word in its box, their fonts the game's own rows' and able to draw every letter of them, the word's width and the name whole, right at the switch{(wrong.Count > 0 ? "; NOT: " + string.Join("; ", wrong) : "")}");
             }
             finally
             {
@@ -1160,6 +1166,31 @@ namespace GK2DonkeyAPI
                 Texts.LanguageOverride = overrideWas;
                 Texts.Forget();
                 if (LazyWindowsStackController.IsWindowOpened(settings)) settings.Close();
+            }
+        }
+
+        // Whether a font can draw every letter of a text (its fallback fonts asked, a letter a font that fills its atlas on
+        // demand can still add counted as there: the check of our windows' font above), and the letters it can't.
+        private static bool CanDraw(TMP_FontAsset font, string text, out string missing)
+        {
+            missing = "";
+            if (font == null) return false;
+            if (string.IsNullOrEmpty(text)) return true;
+            try
+            {
+                bool all = font.HasCharacters(Texts.Plain(text), out uint[] codes, true, true);
+                if (codes != null)
+                {
+                    var sb = new StringBuilder();
+                    foreach (uint c in codes) sb.Append(char.ConvertFromUtf32((int)c));
+                    missing = sb.ToString();
+                }
+                return all;
+            }
+            catch (Exception e)
+            {
+                missing = "couldn't be checked: " + e.Message;
+                return false;
             }
         }
 
