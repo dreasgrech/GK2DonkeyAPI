@@ -12,6 +12,11 @@ straight away; at release that heading becomes the version and date (docs/releas
 
 ## 0.17.4 (GK2 Donkey API 0.45.4), 2026-12-03
 
+Uploaded 2026-12-03 (`33d5dfd`, tag `saddleup-0.17.4`; rehearsed as a fresh install and over the user's 0.17.3
+settings, both logs clean): Nexus mods/391 (the user's word) and the Workshop item 3830136851, updated 13:22, checked
+through Steam's public API: 3,940,105 bytes, exactly the staged `workshop/GK2SaddleUp` files. The Dragons Mount Pack
+1.3.0 and the Donkey Skin Pack 1.3.2 ran unchanged on 1.013.4 in both rehearsals and were not uploaded again.
+
 For players:
 
 - **Japanese, Chinese and Korean: the word in Saddle Up's row of the game's Settings window is drawn** (found
