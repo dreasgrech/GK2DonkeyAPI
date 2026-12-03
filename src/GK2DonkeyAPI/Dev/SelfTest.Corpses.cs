@@ -43,6 +43,16 @@ namespace GK2DonkeyAPI
             return pick.GenerateItem();
         }
 
+        // In a scene's queue (game 1.013: a drop is placed, and gets its view, only when its spot is on screen).
+        internal static bool IsQueued(DropData drop)
+        {
+            foreach (GameSceneData scene in MainGame.Instance.GameSave.worldData.gameSceneDataList)
+            {
+                if (scene.queuedDrops.Contains(drop)) return true;
+            }
+            return false;
+        }
+
         internal static DropData FindDrop(Item item)
         {
             foreach (GameSceneData scene in MainGame.Instance.GameSave.worldData.gameSceneDataList)
@@ -153,8 +163,8 @@ namespace GK2DonkeyAPI
             yield return Frames(3);
             DropView view = FindDropView(body);
             if (view != null) Pass($"it has a view at {view.transform.position:F1}");
-            else if (Vector3.Distance(Keeper(), point.Position) > 60f) Warn("no view (the keeper is far from the crossroads; the scene may not draw it there)");
-            else Fail("no view although the keeper is near");
+            else if (IsQueued(drop)) Pass("no view: the game keeps it queued until its spot is on screen (game 1.013)");
+            else Fail("no view although the drop is placed in the scene");
             yield return RemoveCorpseDrops(countBefore);
         }
 
@@ -262,9 +272,9 @@ namespace GK2DonkeyAPI
                 DropView v = FindDropView(b);
                 if (v != null) views.Add(v);
             }
-            if (views.Count == 0 && Vector3.Distance(Keeper(), point.Position) > 60f)
+            if (views.Count == 0 && drops.TrueForAll(IsQueued))
             {
-                Warn("no views (the keeper is far from the crossroads); positions not judged");
+                Pass("no views: the game keeps the bodies queued until their spot is on screen (game 1.013); positions not judged");
             }
             else
             {

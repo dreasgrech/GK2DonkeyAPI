@@ -79,7 +79,7 @@ Method("QuestSystemData", "IsQuestInStatus", 2);
 MethodOf("WorldData", "GetWgoData", 1, 2, "System.String");
 Method("WorldData", "GetWgoDataByCustomTag", 1);
 Method("WorldData", "GetWgoDataListByGroup", 1);
-MethodOf("MovementComponent", "StartPath", 9, 7, "UnityEngine.Vector3"); // the node's own overload, GDGraph
+MethodOf("MovementComponent", "StartPath", 10, 7, "UnityEngine.Vector3"); // the node's own overload, GDGraph (10 parameters since game 1.013: teleportIfUnreachable)
 Method("MovementComponent", "TryFinishAlreadyAtDestination", 3); // the premise for LeaveHere: a walk to where it stands ends with onFinish only
 Method("Wgo", "Spawn", 6);
 // 1.008 added UpdateChunkVisibility(bool, bool); the mod calls the (bool) one.

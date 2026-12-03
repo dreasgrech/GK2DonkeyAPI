@@ -10,6 +10,8 @@ straight away; at release that heading becomes the version and date (docs/releas
 
 ## Unreleased
 
+## 0.17.4 (GK2 Donkey API 0.45.4), 2026-12-03
+
 For players:
 
 - **Japanese, Chinese and Korean: the word in Saddle Up's row of the game's Settings window is drawn** (found
@@ -21,8 +23,23 @@ For players:
   offset part, the values of every other row have 0 and the part. Now the row copied is one whose value follows the
   language's font (the window library's `SettingsRows.TemplateOf`), and a mark of that kind is taken off our copy
   whatever row it came from; one log line names the row copied.
+- **Game 1.013.4 (Steam build 27081932, 2026-12-02): built for it** (`docs/game-update-27081932.md`). The update
+  changed 8 of the game members the mod uses, so every earlier build stops at start on it.
+- **A zombie taken back from a fishing station while riding** (the station is new in game 1.013) follows the same
+  rule as at every other station: with zombies off the cart the station keeps its worker and shows no "Take", in
+  place of the fisher landing on the ground (`ZombieStations_TakeBack_Patch` lists `FishingStationInteractionHandler`).
+- **The alchemy tower's base chest does not ride on the cart.** Game 1.013 puts a plain chest there that the game
+  itself refuses to move or remove, told apart by its tag alone; the cart now asks the game
+  (`BuildMoveHelper.IsCustomTagNotMovable`) and says the chest can't be moved.
 
 Development:
+
+- **The corpse donkey's walk to its stand point names its choice** (`Corpses.cs`): `teleportIfUnreachable: true`, the
+  new optional argument of the game's `StartPath` (1.013), as the walk behaved before it.
+- **The corpse tests know the game's drop queue** (`Dev/SelfTest.Corpses`): since 1.013 a body at a spot off screen
+  waits in the scene's queue without a view; the two scenarios judged "no view" by the keeper's distance and now by
+  whether the drop is queued. The showcase director's clean-up looks in the queue as well.
+- **`tests/CecilScan-DonkeyAPI`** expects the 10-parameter `StartPath` of game 1.013 (it failed on the 9 it knew).
 
 - **The test of the row in every language could not see it** (`Dev/TranslationTests.SettingsButtonLanguages`): it
   compared the fonts of our row with those of the game's row it was copied from, which were the same wrong font, and

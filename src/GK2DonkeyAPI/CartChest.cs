@@ -440,6 +440,12 @@ namespace GK2DonkeyAPI
                 {
                     return UiWords.SayOnlyPlainChest.English;
                 }
+                // A chest the game itself refuses to move (game 1.013: the alchemy tower's base chest, a plain "chest"
+                // told apart by its tag alone) stays where it is.
+                if (BuildMoveHelper.IsCustomTagNotMovable(d.CustomTag))
+                {
+                    return UiWords.SayCantBeMoved.English;
+                }
                 if (Aboard)
                 {
                     return UiWords.SayChestAboard.English;

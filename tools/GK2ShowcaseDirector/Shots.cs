@@ -1453,6 +1453,14 @@ namespace GK2ShowcaseDirector
                             drop = d;
                         }
                     }
+                    // Game 1.013: a drop whose spot is off screen waits in the scene's queue.
+                    foreach (DropData d in gsd.queuedDrops)
+                    {
+                        if (drop == null && d != null && d.UniqueId != null && d.UniqueId.Guid == id)
+                        {
+                            drop = d;
+                        }
+                    }
                 }
                 if (drop != null)
                 {
@@ -1498,6 +1506,13 @@ namespace GK2ShowcaseDirector
                 foreach (DropData d in gsd.droppedItems)
                 {
                     if (d != null && d.UniqueId != null && d.UniqueId.Guid == id)
+                    {
+                        drop = d;
+                    }
+                }
+                foreach (DropData d in gsd.queuedDrops)
+                {
+                    if (drop == null && d != null && d.UniqueId != null && d.UniqueId.Guid == id)
                     {
                         drop = d;
                     }

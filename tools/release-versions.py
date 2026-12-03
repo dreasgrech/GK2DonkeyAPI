@@ -33,7 +33,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME_BUILD, GAME_VERSION = "26734308", "1.012.9"
+GAME_BUILD, GAME_VERSION = "27081932", "1.013.4"
 PACKS = os.path.join(ROOT, "packs")
 
 
@@ -172,7 +172,7 @@ def set_saddleup(su_new, api_new):
     sub1("README.md", rf"says `GK2 Donkey API {e(api)} loaded` and `GK2 Saddle Up {e(su)}\n", f"says `GK2 Donkey API {api_new} loaded` and `GK2 Saddle Up {su_new}\n", "README.md's log line")
     sub1("src/GK2DonkeyAPI/README.md", rf"Version {e(api)} \(one number", f"Version {api_new} (one number", "the API README's version line")
     sub1("src/GK2DonkeyAPI/README.md", rf"the log says `GK2 Donkey API {e(api)} loaded;", f"the log says `GK2 Donkey API {api_new} loaded;", "the API README's log line")
-    sub1("src/SaddleUp/README.md", rf"Version {e(su)}, for GK2 Donkey API {e(api)} or newer, and Steam game build {e(GAME_BUILD)} \(game\n[0-9.]+\)",
+    sub1("src/SaddleUp/README.md", rf"Version {e(su)}, for GK2 Donkey API {e(api)} or newer, and Steam game build [0-9]+ \(game\n[0-9.]+\)",  # any build: the pin may move with this release
          f"Version {su_new}, for GK2 Donkey API {api_new} or newer, and Steam game build {GAME_BUILD} (game\n{GAME_VERSION})", "Saddle Up's README version line")
     sub1("docs/api.md", rf"API version \*\*{e(api)}\*\* \(", f"API version **{api_new}** (", "docs/api.md's version line")
     sub1("dist/README.md", rf"\| `GK2DonkeyAPI\.dll` \| {e(api)} \(with Saddle Up {e(su)};", f"| `GK2DonkeyAPI.dll` | {api_new} (with Saddle Up {su_new};", "dist/README.md's API row")

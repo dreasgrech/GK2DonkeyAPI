@@ -427,6 +427,10 @@ namespace GK2DonkeyAPI
             yield return AccessTools.DeclaredMethod(typeof(StationInteractionHandler), "Interact");
             yield return AccessTools.DeclaredMethod(typeof(StationInteractionHandler), "HasInteraction");
             yield return AccessTools.DeclaredMethod(typeof(StationInteractionHandler), "FormInteractionInfo");
+            // Game 1.013: the fishing station, a new caller of PutZombieFromGameSceneToStoreForPlayer with the same gate.
+            yield return AccessTools.DeclaredMethod(typeof(FishingStationInteractionHandler), "Interact");
+            yield return AccessTools.DeclaredMethod(typeof(FishingStationInteractionHandler), "HasInteraction");
+            yield return AccessTools.DeclaredMethod(typeof(FishingStationInteractionHandler), "FormInteractionInfo");
         }
 
         private static void Prefix()

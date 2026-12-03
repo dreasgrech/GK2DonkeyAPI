@@ -511,8 +511,11 @@ namespace GK2DonkeyAPI
                         {
                             // The node's own call with our destination: same navigation, speed and arrival event, so the
                             // game's movement fires full_cycle_back when the donkey gets there and the graph unloads.
+                            // teleportIfUnreachable (game 1.013): true, as every walk was before it; the node's own
+                            // call passes false since, and a walk that fails would leave the delivery without its end.
                             MovementComponent.StartPathResult r = wgo.MovementComponent.StartPath(stand.Position, wgo.WorldId, stand.GameSceneDataId,
-                                ___navigation.value, ___speed.value, "full_cycle_back", delegate { ___onFinish.Call(flow); }, null);
+                                ___navigation.value, ___speed.value, "full_cycle_back", delegate { ___onFinish.Call(flow); }, null,
+                                teleportIfUnreachable: true);
                             if (r == MovementComponent.StartPathResult.Started)
                             {
                                 Plugin.Log.LogInfo($"Corpses: the donkey walks out to {stand.Id} {stand.Position:F1} and unloads there instead of walking to the morgue ({DescribeMorgue()}).");

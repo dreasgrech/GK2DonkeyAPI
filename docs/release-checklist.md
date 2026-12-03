@@ -516,7 +516,6 @@ Released versions are never reused (0.9.0 went public 2026-10-16): a release wit
   release that heading becomes `<Saddle Up version> (GK2 Donkey API <version>), <date>` and a new empty Unreleased
   goes on top. Its "For players" part is the Nexus changelog text for that version.
 - **Hand-off**: the user commits, tags (`saddleup-<version>`; 0.9.0 is commit `6be69a2`) and uploads
-  `release/GK2-Saddle-Up-<version>.zip` with the changelog entry; the release notes name the game build (`26734308`,
-  1.012.9 as of 2026-11-18) and what `docs/open-items.md` still lists as unseen in game. On the Steam Workshop (once
+  `release/GK2-Saddle-Up-<version>.zip` with the changelog entry; the release notes name the game build (`27081932`,${1}  1.013.4 as of 2026-12-02) and what `docs/open-items.md` still lists as unseen in game. On the Steam Workshop (once
   the items exist): Shift+F11, the item's Upload button with `workshop/<Item>/` as its linked folder; the change
   note comes from `_changenote.txt`; a pack's Required item (GK2 Saddle Up) is set once on its Steam page.

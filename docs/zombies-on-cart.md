@@ -389,3 +389,10 @@ relink line and no `LOST`):
 10. Save with zombies on a standing cart, then load: both back, gear intact.
 11. Setting off: today's behaviour; turned off mid-ride, zombies aboard stay.
 12. Tuning: `body_zombie` alone, `+body_zombie`, `+log`, `+corpse` in the panel; then the sheet.
+
+## Game 1.013 (2026-12-02): the fishing station
+
+1.013 adds `FishingStationInteractionHandler`, one more caller of `PutZombieFromGameSceneToStoreForPlayer` gated by
+`HasFreeOverheadSlot` alone. It is in `ZombieStations_TakeBack_Patch` since (`HeadReroute.cs`): the lists of stations
+above are of the builds before it. After a game update, compare the callers of that method old against new: a new
+station shows there.

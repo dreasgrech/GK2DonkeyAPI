@@ -1643,3 +1643,9 @@ The keeper's `PlayerPhysicalBody` (decomp) keeps him on the ground:
 - Lock-outs are the top risk (docs/safe-ground.md): every way out (dismount, a door, a scene change, a save, the
   mod's cleanup) must land on ground checked with `SafeGround` (`WhyKeeperCannotReach`) and give the body back
   its physics; a save mid-flight over water must never happen.
+
+## Game 1.013 (2026-12-02): ladders
+
+1.013 gives ladders interaction hints (`LadderInteractionHandler`), so the ladder state this report calls unused may
+be in use now. `PlayerDynamicType.ByLadder`, which the flight's body borrows, keeps its value (`ByTeleport` was added
+after it). A ladder can't be entered from the saddle or the air; nothing changed in the mod.

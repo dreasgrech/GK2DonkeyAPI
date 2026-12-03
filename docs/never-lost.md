@@ -112,3 +112,12 @@ whether it was stood on or the game's own, which of the ring it was and why newe
 on, the jump probe's trace (`BepInEx/GK2-jumps/`) has the frames before it. A return that itself failed on arrival is
 a second line ("failed on arrival"); nowhere to go is "there is nowhere to put him back" (a scene with no spot yet:
 the fall goes on and is the game's).
+
+## Game 1.013 (2026-12-02): the game has a fall recovery of its own
+
+Since 1.013 `PlayerPhysicalBody` remembers a grounded spot (sampled every 50 physics steps after 10 grounded ones) and,
+when the keeper is 25 units below it and off the ground, puts him back through `PlayerController.SetPosition`. It runs
+only while the body is dynamic and is reset by every `SetPosition`, so it does not act during the mod's jumps and
+flights (the body is kinematic then) or after a placement of ours. Our `SetPosition` postfix sees its teleports as a
+placement, which is right. What this report says about the game having no protection is of the builds before it; the
+mod's safe spots stay (they cover lock-ins and water, which the game's recovery does not).
