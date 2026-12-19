@@ -37,8 +37,17 @@ With this on, the baby donkeys come through doors with the keeper, follow him in
   - **The keeper:** his position and scene, facing from `PlayerData.Direction.x`, no cart. While his control is taken
     (a door, work, a chest), he counts as "moving", so no catch-up happens then.
 - **Through a door** (`OnPlayerTeleported`, decided 2 frames later or when control is back, whichever is first):
+  - **Where he was before the door:** the door's record, read when the teleport was called (`SceneDoor.cs`,
+    [scene-doors.md](scene-doors.md)): his scene and place then. Not the scene id of the frame before the event: the
+    new scene's `GameScene.Start` writes it before the teleport moves him (5 frames measured, 2026-12-19), so a
+    cross-scene door was noted from the destination and no foal passed the scene test (fixed 2026-12-19). Without a
+    record (never seen) the frame before is used, with a warning.
   - **Who comes:** foals with the flag that stood in the keeper's scene within `ShuffleFollowMaxDistance` (10) of
     where he was before the door, plus every foal already with him.
+  - **The babies of the mount he rides:** through a same-scene door those within reach of the door come along,
+    placed by it. Through a door that loads another scene every baby of it comes along when the mount does (as when
+    it is called to the keeper, `BringFarBabies`), placed by it by the ridden mount's own door handling before this
+    runs; when the ride ends at such a door they stay by the parked parent.
   - **Indoors after the door:** they join him. Each is placed in its slot next to him, in his scene if that changed,
     while the screen is black.
   - **Outdoors after the door:** the ones with him are placed next to him at the door and leave him. From there they

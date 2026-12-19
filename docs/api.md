@@ -5,7 +5,7 @@ donkey: ridden on its back (**Ride**), or pulling its cart (**Cart**), with carg
 does nothing: **your mod decides when the keeper may mount, what the ride can do and how it looks.** Saddle Up
 (`src/SaddleUp`) is the playable version for players and uses nothing but this API.
 
-API version **0.45.4** (`Mounts.ApiVersion`, the same number as the mod's own; `Plugin.Version` is the one place). Everything public is in the namespace `GK2DonkeyAPI.Api`. The exact
+API version **0.46.0** (`Mounts.ApiVersion`, the same number as the mod's own; `Plugin.Version` is the one place). Everything public is in the namespace `GK2DonkeyAPI.Api`. The exact
 surface is `tests/ApiSurface/GK2DonkeyAPI.Api.txt`.
 
 ## Setup
@@ -95,7 +95,7 @@ to track changes.
 | `LanternLight` | The lamp is dark: no lights, glow or lit glass. |
 | `Sounds` | No mount sounds (hoofs, wheels, brays, graze, bell, cargo thump). |
 | `Bell` | No bell (on setting off, or `RingBell`). |
-| `StayThroughDoors` | The ride ends at a door that loads another scene. A house door isn't a scene change. |
+| `StayThroughDoors` | The ride ends at every door that loads another scene (and the map's travel to another scene), the mount parked at that door. A house door isn't a scene change. |
 
 To keep the player out of the cart style altogether, there's no feature; use a mount rule, which can say why:
 `AddMountRule(id, s => s == MountStyle.Cart && !unlocked ? "No cart yet." : null)`.
@@ -104,7 +104,13 @@ To keep the player out of the cart style altogether, there's no feature; use a m
 
 - `Mounted(MountStyle)`: after the donkey is summoned, and after a style switch.
 - `Dismounted(string reason)`: after the ride ended, with the cargo already handed back. Reasons include
-  `"dismounted"`, `"style change"`, `"indoors"` and a stay rule's text.
+  `"dismounted"`, `"style change"`, `"indoors"`, `"scene changed"`, `"left the game"` and a stay rule's text.
+  At a door that loads another scene (or the map's travel to another scene) the ride is decided once, at the arrival,
+  while the screen is still black ([scene-doors.md](scene-doors.md)): `"scene changed"` (stay-mounted off) or
+  `"indoors"` (riding indoors off and the destination indoors) is raised then, with the mount already parked at the
+  door in the scene left; with the cart not allowed indoors the ride goes on and `Unhitched` is raised instead (the
+  cart stays at the door). `"left the game"` comes only when the game leaves to the menu or is gone, never at a
+  door: `IsMounted` stays true through the frames of a crossing without a current scene.
 - `FlightChanged(MountFlight now)` (0.36.0): the ridden mount's `FlightState` changed. A jump: `Jumping`, then
   `Ground`; a take-off: `TakingOff`, `Flying`; a landing: `Landing`, `Ground`; a jump turned flight: `Jumping`,
   `TakingOff`. Raised whoever started it: the keys, `Jump` / `TakeOff` / `Land`, or the core (a door, a dismount).
@@ -149,10 +155,15 @@ Mounts.ClearTuning("you.gk2.mymod");                  // all your overrides, eve
 
 **Behaviour** (`Mounts.Behaviour`, section "General"):
 - `HitchKey` (0.14.0, a `KeyCode`; `None` switches the key off)
-- `StayMountedThroughDoors`
+- `StayMountedThroughDoors`: on, the ride goes on through a door that loads another scene and the map's travel to
+  another scene: the mount is made again under the keeper over there, every baby of it comes along, its cargo with
+  it. Off: the ride ends at every such door (from a scene the game keeps loaded too), at the arrival, the mount and
+  its cart parked at the door where they stood, its babies by it (`"scene changed"`). Map travel within one scene
+  isn't a scene change: the mount comes along either way.
 - `DismountIndoors` (on): dismount at the door into a building, the church or a dungeon (the game's indoor light
   presets) and refuse to mount inside ("Not indoors."). Off: riding goes on through a same-scene door and the
-  keeper can get on inside; a door with a loading screen still follows `StayMountedThroughDoors`.
+  keeper can get on inside; a door with a loading screen still follows `StayMountedThroughDoors`. On, a door with a
+  loading screen into an indoor scene ends the ride at the arrival with `"indoors"`, the mount parked at the door.
 - `FlyIndoors` (0.36.0, off): on, a flying mount may take off and fly indoors, as a lift only (never through walls).
   Off: no take-off indoors ("indoors (flying indoors is off)"), and a flight that goes through a building's door
   lands there. Saddle Up keeps it off and offers no row for it.
@@ -178,7 +189,9 @@ Mounts.ClearTuning("you.gk2.mymod");                  // all your overrides, eve
 - `CartIndoors` (0.36.0, off; counts only with `DismountIndoors` off): the cart comes indoors too, its load on it.
   Off, a cart ride through the door leaves the cart standing at the door with its load (an unhitch: `Unhitched`)
   and goes on inside as a ride; at the morgue with a corpse aboard the keeper gets off inside (`Dismounted`,
-  "morgue") and takes the corpse into his hands, the mount there with him. A summoned mount (`TryMount`, its cart
+  "morgue") and takes the corpse into his hands, the mount there with him. A door that loads an indoor scene does
+  the same with stay-mounted on: the cart stays at the door in the scene left, where it stood, and the mount goes on
+  under the keeper over there. A summoned mount (`TryMount`, its cart
   goes with the ride) or a cart that can't be left there gets off at the door as before (`"indoors"`). The
   cart is refused inside wherever it would come from (getting on with it, `SwitchStyle`, a hitch from the saddle
   or on foot, the companion's cart key) with "Not the cart indoors." Switching either off while inside ends
@@ -489,8 +502,9 @@ Mounts.GameReady += () =>                        // once per loaded game, after 
   refused.
 
 **`Mounts.GameReady` and `IsGameReady`.**
-- **`IsGameReady`** is false in the menu, while a game loads, and for a frame at a door that loads another scene. In that
-  frame there is no current scene.
+- **`IsGameReady`** is false in the menu, while a game loads, and on the frames of a door that loads another scene
+  when the game has no current scene (13-14 frames measured leaving a scene that unloads, none leaving one it keeps
+  loaded). A ride stays on through them (`IsMounted` true); it is decided at the arrival.
 - **When it comes:** once per loaded game (a save, or a new game), after the game's own `MainGame.OnGameStarted` and
   after the kept donkeys are back. `InstancesRestored`, with the list that came back, comes just before it.
 - **Spawning before it is refused:** `Spawn` returns null, and the log says "Not until the game is ready". Without
@@ -535,8 +549,9 @@ over some frames.
 - a foal whose parent is dormant is dormant too;
 - the panel lists them, with "Forget".
 
-Their cargo lies on the ground where the save has it. It is taken back only if it still lies within 3 units of the
-cart. A corpse there is removed by the game's own corpse timer.
+Their cargo lies on the ground where the save has it. When the mod is back, each item is taken back by its id
+wherever it lies in the cart's scene: one the keeper holds stays his, one he set down again anywhere in that scene
+goes back onto the cart. A corpse there is removed by the game's own corpse timer meanwhile.
 
 **Also:**
 - `MountSpawn.SceneId`: spawn in another scene than the keeper's. The height is used as given there.
@@ -732,7 +747,8 @@ core; a mod switches it on for its player. How the game delivers and what the fe
 ## A corpse into the morgue (0.27.0)
 
 The way back from the crossroads: a body carted to the morgue. Driving the cart through the morgue door, the ride ends
-at the door as it always does (`DismountIndoors`, or `CartIndoors` off; a door that loads another scene ends it too)
+at the door as it always does (`DismountIndoors`, or `CartIndoors` off; a door that loads another scene ends it too
+with stay-mounted off, the cart parked at the door in the scene left)
 and the cart is parked outside with its load. With `CorpseIntoMorgue` on (the core's default) the corpse comes off
 that parked cart into the keeper's hands in the same breath, so he arrives inside carrying it. Code:
 `src/GK2DonkeyAPI/MorgueHandover.cs`. With riding allowed indoors and the cart not (`DismountIndoors` off,
@@ -1166,11 +1182,20 @@ History:
   starts it at 0 unless its line says `start` (it inherited the base's `MountSoundStart` before; docs/mount-sounds.md),
   and `Sounds.PlayId` drops a start offset at or past the clip's end with one warning instead of seeking past it.
   The `DismountIndoors` setting's text says the cart has no collider indoors.
+- 0.46.0 (2026-12-19; no change to the public surface, `tests/ApiSurface`; a minor for the behaviour below): the build
+  for game 1.014.3 (Steam 27480838, `docs/game-update-27480838.md`), and doors that load another scene decided once
+  ([scene-doors.md](scene-doors.md)). `Dismounted("scene changed")` or `("indoors")` is raised at the arrival, under
+  the black screen, with the mount already parked at the door in the scene left; `"left the game"` comes only when
+  leaving to the menu or when the game is gone. `IsMounted` stays true through a crossing's frames without a current
+  scene; `IsGameReady` is false on those frames only. A door that loads another scene may raise `Unhitched` followed
+  by `Mounted(Ride)` (the cart left at the door). `StayMountedThroughDoors` off applies to every cross-scene door
+  (from a scene the game keeps loaded too) and to the map's travel across scenes. Zombies on a cart are seen by the
+  game's new Zombie list (listed where the cart stands, never brought back to the morgue while aboard).
 - 0.45.4 (2026-12-03; no change to the public surface, `tests/ApiSurface`): the build for game 1.013.4 (Steam 27081932,
   `docs/game-update-27081932.md`). A zombie taken back from the game's new fishing station follows the rule of every
   other station while riding, the alchemy tower's base chest (which the game refuses to move) does not ride on the
   cart, and the word in a page's row of the game's Settings window is drawn in Japanese, Chinese and Korean.
-$1, `tests/ApiSurface`): the windows' titles and bold texts take
+- 0.45.3 (2026-11-18; no change to the public surface, `tests/ApiSurface`): the windows' titles and bold texts take
   their fonts from the game's own text styles (in a session where the game's Settings window had not been shown yet
   they were drawn in a stand-in font and a widened one), every text of the windows is at the size the game's pixel
   font is made for, and a page's options open from a row in the game's Settings window where a button above its OK

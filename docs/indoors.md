@@ -15,8 +15,13 @@ who never touches them gets what they had before: the ride ends at a building's 
   `dungeons`. A house's inside is elsewhere in the same scene (docs/foals-indoors.md): the mount's view stays
   alive, and `Follow` puts it under the keeper on the next frame, on the floor found by the ground probe (the
   keeper's navmesh, then a raycast).
-- **A door with a loading screen** (another scene) is `StayMountedThroughDoors`, not these switches. Saddle Up keeps
-  that off, so such a door still ends the ride.
+- **A door with a loading screen** (another scene) is `StayMountedThroughDoors` first ([scene-doors.md](scene-doors.md)):
+  off (Saddle Up keeps it off), such a door ends the ride at the arrival with the mount parked at the door in the scene
+  left (`"scene changed"`), from a scene the game keeps loaded too. On, these switches decide over there, at the
+  arrival under the black screen: `DismountIndoors` on and the destination indoors ends the ride the same way
+  (`"indoors"`); `CartIndoors` off leaves the cart at the door in the scene left, where it stood (its ground judged
+  when the door was called), and the mount goes on in the Ride style (`Unhitched`); otherwise the mount, cart and
+  babies come along.
 - **The cart rule** is in `Instance.WhyNotCart` (code: `Mount.cs`): getting on with a cart, `SwitchStyle`, a
   hitch from the saddle or on foot and the companion's cart key all ask it.
 - **The cart left at the door** (`LeaveCartAtTheDoor`, Mount.cs): a cart ride under the indoor light with the

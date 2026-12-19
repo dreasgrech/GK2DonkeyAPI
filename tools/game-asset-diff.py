@@ -59,6 +59,35 @@ def objects(path):
     return out
 
 
+def containers(src):
+    """The asset paths an addressable bundle holds (its AssetBundle object's m_Container), sorted; () for none.
+    src: a path or the file's bytes."""
+    try:
+        for o in UnityPy.load(src).objects:
+            if o.type.name == "AssetBundle":
+                return tuple(sorted(k for k, _ in o.read_typetree().get("m_Container", [])))
+    except Exception:
+        pass
+    return ()
+
+
+def pair_by_contents(game, rev, gone, came):
+    """Bundles git could not pair (a deletion and an addition: the name is a hash of the contents, and past what git's
+    rename detection can match, 1.014's had 967 and 1,117 left) paired by the asset paths they hold. [(old, new)].
+    The old ones are read from git's bytes, no file (UnityPy keeps a loaded file open)."""
+    by_paths = {}
+    for old in gone:
+        key = containers(git(game, "show", f"{rev}:{old}"))
+        if key:
+            by_paths.setdefault(key, []).append(old)
+    pairs = []
+    for new in came:
+        olds = by_paths.get(containers(os.path.join(game, new)))
+        if olds:
+            pairs.append((olds.pop(0), new))
+    return pairs
+
+
 def raw_of(path, name):
     for o in UnityPy.load(path).objects:
         if o.type.name == "MonoBehaviour" and o.peek_name() == name:
@@ -89,15 +118,29 @@ def main():
     warnings.filterwarnings("ignore", category=UnityPy.exceptions.UnityVersionFallbackWarning)   # so it is wanted
 
     changed = []   # (old path, new path), relative to the game folder
-    for line in git(game, "diff", "--name-status", "-M", rev, "--", "GraveyardKeeper2_Data").decode().splitlines():
+    gone, came = [], []   # bundles git left unpaired: deleted, added
+    # A bundle whose contents change gets a new hash name, so a changed bundle is a rename. No rename limit (past
+    # git's default, 1.014's 2,149 candidates, even the near-identical ones came out unpaired), and what git still
+    # cannot pair is paired below by the asset paths inside (1.014: 1,032 bundles went unread before the limit was
+    # lifted, and 967/1,117 were still unpaired after it; 2026-12-18).
+    for line in git(game, "-c", "diff.renameLimit=0", "diff", "--name-status", "-M", rev, "--",
+                    "GraveyardKeeper2_Data").decode().splitlines():
         parts = line.split("\t")
         old, new = (parts[1], parts[2]) if parts[0].startswith("R") else (parts[1], parts[1])
-        if "/Managed/" in new or new.endswith((".dll", ".hash", ".config", ".bin")) or parts[0] in ("A", "D"):
+        if "/Managed/" in new or new.endswith((".dll", ".hash", ".config", ".bin")):
             continue   # the code is tests/GameDiff's; the catalogue and settings are not assets
+        if parts[0] in ("A", "D"):
+            if new.endswith(".bundle"):
+                (came if parts[0] == "A" else gone).append(new)
+            continue
         changed.append((old, new))
     tmp = tempfile.mkdtemp(prefix="gk2-asset-diff-")
     lines, totals, info, balance, donkey = [], {}, {}, [], []
     try:
+        paired = pair_by_contents(game, rev, gone, came)
+        changed += paired
+        print(f"{len(paired)} of {len(gone)} deleted / {len(came)} added bundles paired by their asset paths; the rest "
+              f"are new or removed assets")
         for old, new in changed:
             old_file = os.path.join(tmp, "old")
             with open(old_file, "wb") as f:

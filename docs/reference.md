@@ -23,7 +23,7 @@ A mod built on the API needs none of this code itself; Saddle Up is about 160 li
 |---|---|---|
 | `Enabled` | true | Master switch. Off: no mod can mount. It's the kill switch if a mod built on this misbehaves. |
 | `MountWgoId` | `npc_donkey` | Which world object's looks to use. Only the donkey is tested. |
-| `StayMountedThroughDoors` | false | Keep riding through a door that loads another scene (the donkey is summoned again there). A house door isn't one. |
+| `StayMountedThroughDoors` | false | Keep riding through a door that loads another scene and the map's travel to another scene (the mount made again there, its babies and cargo with it; a cart not allowed indoors stays at the door). Off: the ride ends at every such door, at the arrival, the mount parked at the door where it stood (`"scene changed"`). A house door isn't one. See [scene-doors.md](scene-doors.md). |
 | `DismountIndoors` | true | Dismount on entering a building, church or dungeon (the game's indoor lighting presets), and refuse to mount indoors. The cart is a 3D object that would cut through furniture and door frames. |
 | `ShowMessages` | true | The keeper's thought bubble when he can't mount ("I'm busy.", "Not in a co-op game.", a mod's own reason). |
 | `CargoZombies` | true | Zombies ride on the cart like any other load, as many as it holds, and go to their work straight from it ([`docs/zombies-on-cart.md`](zombies-on-cart.md)). Off: the cart refuses zombies, and they can't be taken while riding. |
@@ -333,7 +333,9 @@ tuning and nudge keys and the perf log do nothing. The log says `Dev tools unloc
   `WgoDataScriptsManager.CreateScript` skips creation only while the mod is constructing its own `WgoData`.
 - **Dismount rules**: anything that takes the keeper out of free walking dismounts automatically: work, ladders,
   building, planting, fishing, drawing a weapon, sleep, death, cutscenes, co-op. Opening chests or the inventory does
-  not, and doors do not (with `StayMountedThroughDoors` the donkey is re-summoned in the new scene).
+  not, and same-scene doors do not. A door that loads another scene is decided at the arrival, under the black screen
+  ([scene-doors.md](scene-doors.md)): with `StayMountedThroughDoors` the mount is made again in the new scene, without it
+  the ride ends there with the mount parked at the door in the scene left.
 
 ## Safety
 

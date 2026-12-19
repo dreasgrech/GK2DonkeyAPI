@@ -18,12 +18,12 @@ namespace GK2DonkeyProbe
         public const string Guid = "dreas.gk2.donkeyprobe";
         public const string Version = "0.1.0";
 
-        // The game build this probe is pinned to (1.013.4, Steam 27081932). A plain pin, on purpose: the probe is a
+        // The game build this probe is pinned to (1.014.3, Steam 27480838). A plain pin, on purpose: the probe is a
         // dev tool that is never deployed by a plain build (Deploy=false in its csproj) and whose job after an update is
         // to dump the new build, so "the game changed, running anyway" is the wanted answer; the shipped mods carry the
         // dependency manifest instead (docs/dependency-check.md).
-        private static readonly System.Guid AuditedGameMvid = new System.Guid("ddc880f6-2af3-4770-b4c0-b3f5d538b491");
-        private static readonly System.Guid AuditedLazyBearMvid = new System.Guid("9faad58a-22c5-43a5-a931-6c6740559b39");
+        private static readonly System.Guid AuditedGameMvid = new System.Guid("26ecea96-cdc4-467e-b514-691b8eee93bc");
+        private static readonly System.Guid AuditedLazyBearMvid = new System.Guid("58f34012-3253-440d-947d-19624f675f18");
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;

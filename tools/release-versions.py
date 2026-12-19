@@ -33,7 +33,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME_BUILD, GAME_VERSION = "27081932", "1.013.4"
+GAME_BUILD, GAME_VERSION = "27480838", "1.014.3"
 PACKS = os.path.join(ROOT, "packs")
 
 

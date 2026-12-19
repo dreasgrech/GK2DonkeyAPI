@@ -92,8 +92,11 @@ keeping their donkeys" and "Identity" below; this section is what was chosen and
     fixes T6.
   - A child whose parent is dormant is dormant too.
   - A child whose parent isn't in the file goes, or becomes an orphan if `RemoveWithParent` is false.
-- **Cargo reclaim:** by GUID, and only from within 3 units of where the cart stood. An item the keeper carried
-  elsewhere stays his, which matters for dormant carts whose items lie on the ground for a while.
+- **Cargo reclaim:** by GUID, wherever the item lies in the cart's scene (dropped or queued; since 2026-12-19,
+  before only within 3 units of where the cart stood: the game's 1.014 save fixer can move a lent zombie up to 4 onto
+  the spot its zombie last stood, docs/zombies-on-cart.md §1). An item the keeper picked up and holds (hands, bag, a chest) is
+  in no drop and stays his; one in another scene stays there (logged). A dormant cart's items lie on the ground until
+  its mod is back, and one the keeper set down again anywhere in that scene meanwhile goes back onto it then.
 - **Text in the file** is escaped (`\t`, `\n`, `\\`), so keys, names and data can hold any characters.
 - **Hitching across mods:** the donkey's instance goes on. The free cart's data is merged into the donkey's without
   replacing the donkey's own values, and its key and number end.
@@ -435,6 +438,13 @@ needed from the game, and the game's save stays untouched.
 - **Not saved:** anything moment to moment (shuffle phase, foal following, routes). After the load they start
   standing, which they do anyway.
 - **Not needed:** the ride. It never exists at a save time.
+- **The scene and the position are one pair** ([scene-doors.md](scene-doors.md), 2026-12-19): an instance's `SceneId`
+  always names the scene its `Position` belongs to. Nothing changes a ridden instance during a door's crossing; one
+  handler sets both at the arrival (moved: the new scene and the keeper's place; parked: the scene left and where it
+  stood when the door was called), and every failure parks it there. The side file (`BuildSideText`'s `scene` and
+  `position` lines) and `LendCargoToSave` read that pair; a cart parked at a door in a scene that isn't loaded lends its
+  cargo into that scene's queued drops. Before the fix a ride carried on in another scene with the old scene's name,
+  and getting off there wrote the old scene with a place in the new one.
 
 ### Putting them back
 

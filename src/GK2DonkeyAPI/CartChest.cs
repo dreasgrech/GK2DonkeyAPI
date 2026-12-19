@@ -19,8 +19,10 @@ namespace GK2DonkeyAPI
     // set down (the interact key with nothing in front) with every guard of §4; a stand-in of the chest drawn on the
     // bed, placed by the cargo layout; on foot at the standing cart the stand-in offers the game's "[E] Open" (the real
     // chest's inventory) and "[F] Set down"; for a save the chest is shown and zoned at the cart for the moment of
-    // writing and taken back right after, the side file names it and the restore after a load lifts it again; a door
-    // to another scene is refused while it rides. A removal, a lost view or a scene change set it down at the cart.
+    // writing and taken back right after, the side file names it and the restore after a load lifts it again. A door
+    // (or any teleport) to another scene sets it down at the cart and goes ahead (PlayerController_Teleport_Patch; the
+    // first build refused the door, which froze the keeper behind the game's scripted doors, 2026-10-09). A removal, a
+    // lost view or a scene change set it down at the cart.
     // The chest takes the whole cart: no other cargo while it rides (the cart's inventory is shrunk to 0 slots), and no
     // chest while cargo is on the cart.
     internal static class ChestMoves
@@ -221,6 +223,35 @@ namespace GK2DonkeyAPI
 
         // The chests riding right now (every rig's chest): the zone guard and the serialization pass read it.
         internal static readonly HashSet<WgoData> Riding = new HashSet<WgoData>();
+
+        // A teleport about to start (the door patch, SceneDoor.cs, calls this only while the chest feature isn't frozen):
+        // a chest on the cart belongs to the scene it is in, and a teleport to another scene would leave it behind hidden
+        // where the cart stood. So it is set down at the cart, shown and zoned, and the keeper is told. Here and not in
+        // the door patch, so the game members it uses count for the chest feature alone (game-code.txt: a change to them
+        // freezes the chest, never the mod).
+        internal static void SetDownAtDoor(TeleportDataBase teleportData)
+        {
+            try
+            {
+                Mount.Instance r = Mount.IsMounted ? Mount.Ridden : null;
+                if (r == null || !r.ChestRig.Aboard || teleportData == null)
+                {
+                    return;
+                }
+                string to = teleportData.GetDestinationSceneData()?.id;
+                string here = MainGame.PlayerData?.currentGameSceneId;
+                if (to == null || to == here || !teleportData.CanTeleport(out _))
+                {
+                    return; // same scene, or the game refuses the teleport itself: nothing to do
+                }
+                r.ChestRig.SetDownAt(r.CartPoint(), "door to " + to);
+                Mount.Say(UiWords.SayChestStays.English);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Chest: the door check failed: " + e.Message);
+            }
+        }
 
         // Right before the game serializes (GameSave.PrepareToSave): no allowed chest may be hidden in the save,
         // whatever happened before. The save hook has shown the riding ones (SetDownForSave); anything still hidden
@@ -1230,40 +1261,9 @@ namespace GK2DonkeyAPI
     // A chest on the cart belongs to the scene it is in; a teleport to another scene (a door, map travel, a cutscene)
     // would leave it behind hidden where the cart stood. So at the one entry point of every cross-scene teleport,
     // before anything has faded or moved, the chest is set down at the cart, shown and zoned, and the keeper is told.
-    // Same-scene teleports (the house) pass: the chest rides on with the parked cart. (docs/portable-chest.md §4b)
-    [HarmonyPatch(typeof(PlayerController), nameof(PlayerController.Teleport))]
-    internal static class PlayerController_Teleport_Patch
-    {
-        private static bool Prefix(TeleportDataBase teleportData, ref bool __result)
-        {
-            try
-            {
-                Mount.Instance r = Mount.IsMounted ? Mount.Ridden : null;
-                if (r == null || !r.ChestRig.Aboard || teleportData == null)
-                {
-                    return true;
-                }
-                string to = teleportData.GetDestinationSceneData()?.id;
-                string here = MainGame.PlayerData?.currentGameSceneId;
-                if (to == null || to == here || !teleportData.CanTeleport(out _))
-                {
-                    return true; // same scene, or the game refuses the teleport itself: nothing to do
-                }
-                // The chest stays with the cart: set down where the cart is, and the teleport goes ahead. (The game's
-                // doors are scripted teleports that take control before calling this, so a refusal here could not be
-                // told from a cutscene's teleport and would leave the keeper frozen; and the house is a same-scene
-                // teleport, where nothing needs doing: the chest rides on with the parked cart.)
-                r.ChestRig.SetDownAt(r.CartPoint(), "door to " + to);
-                Mount.Say(UiWords.SayChestStays.English);
-                return true;
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Chest: the door check failed: " + e.Message);
-                return true;
-            }
-        }
-    }
+    // Same-scene teleports (the house) pass: the chest rides on with the parked cart. (docs/portable-chest.md §4b) The
+    // set-down is one step of the single Teleport patch (SceneDoor.cs PlayerController_Teleport_Patch, after the door
+    // record and the morgue's note; left out while this feature is frozen, as its own patch was).
 
     // ---------------------------------------------------------------------- the zone guard and the save's last line
 

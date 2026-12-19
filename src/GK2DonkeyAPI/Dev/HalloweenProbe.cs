@@ -7,8 +7,9 @@ using UnityEngine;
 namespace GK2DonkeyAPI
 {
     // The game's Halloween head table on the zombie pictures (docs/game-update-26404424.md "Halloween"; the user,
-    // 2026-11-04: "invesitgate this more"). HalloweenHeadSkinOverride swaps head 1051 for 1060 from 24 October to 7
-    // November, and DropViewAtomMesh.ActivateZombie picks a lying or carried zombie's picture by the swapped id (the
+    // 2026-11-04: "invesitgate this more"). The game's Halloween table swaps head 1051 for 1060 from 24 October to 7
+    // November (since 1.014 also its Christmas table, 1051 -> 1061 and 1050 -> 1062 from 17 December to 10 January, both
+    // read through TemporaryEventHeadSkinOverride.Resolve), and DropViewAtomMesh.ActivateZombie picks a lying or carried zombie's picture by the swapped id (the
     // ground drops' atom, BigItem.prefab, carries pose1/pose2_t1060 embedded; the catalog names 1050-1059). A probe, no checks: the zombie picture lists of the keeper's overhead atom
     // and of a ground drop's atom, and what a copy of each draws for heads 1050 and 1051 with the swap forced off and on
     // (a prefix on Resolve for this scenario only, so it runs on any date), fresh and reused after head 1050 (a view that
@@ -34,10 +35,10 @@ namespace GK2DonkeyAPI
             var swapped = new List<string>();
             for (int h = 1040; h <= 1070; h++)
             {
-                int to = HalloweenHeadSkinOverride.Resolve(h);
+                int to = TemporaryEventHeadSkinOverride.Resolve(h);
                 if (to != h) swapped.Add(h + " -> " + to);
             }
-            SelfTest.Info($"the event by today's date: {TemporaryEventDates.IsHalloweenEvent()}; heads 1040-1070 swapped now: {(swapped.Count == 0 ? "none" : string.Join(", ", swapped))}");
+            SelfTest.Info($"the events by today's date and the game's setting: Halloween {TemporaryEventDates.IsHalloweenEvent()}, Christmas {TemporaryEventDates.IsChristmasEvent()}; heads 1040-1070 swapped now: {(swapped.Count == 0 ? "none" : string.Join(", ", swapped))}");
             SelfTest.Info("the keeper's overhead atom: " + Lists(overhead));
             DropViewAtomMesh ground = null;
             int grounds = 0;
@@ -55,33 +56,33 @@ namespace GK2DonkeyAPI
             holder.transform.position = new Vector3(0f, -10000f, 0f); // out of sight for the frame it stands
             try
             {
-                if (!HalloweenSwap.Begin(out string error))
+                if (!EventHeadSwap.Begin(out string error))
                 {
                     SelfTest.Warn(error + ": the forced states not measured");
                     yield break;
                 }
-                foreach (bool on in new[] { false, true })
+                foreach (EventHeadSwap.Table table in new[] { EventHeadSwap.Table.None, EventHeadSwap.Table.Halloween, EventHeadSwap.Table.Christmas })
                 {
-                    HalloweenSwap.Set(on);
-                    SelfTest.Info($"the swap forced {(on ? "on" : "off")}: ResolveDropIconId(\"1051\") = {HalloweenHeadSkinOverride.ResolveDropIconId("1051")}, (\"1050\") = {HalloweenHeadSkinOverride.ResolveDropIconId("1050")}");
-                    Draw(holder.transform, on, "carried (a copy of the keeper's overhead atom, pose 1)", overhead, true, false);
-                    Draw(holder.transform, on, "on the cart (a copy of the keeper's overhead atom, pose 2, as Cargo.cs)", overhead, false, true);
-                    if (ground != null) Draw(holder.transform, on, "on the ground (a copy of a ground drop's atom, pose 2)", ground, false, false);
+                    EventHeadSwap.Set(table);
+                    SelfTest.Info($"the swap forced to {table}: ResolveDropIconId(\"1051\") = {TemporaryEventHeadSkinOverride.ResolveDropIconId("1051")}, (\"1050\") = {TemporaryEventHeadSkinOverride.ResolveDropIconId("1050")}");
+                    string state = table.ToString();
+                    Draw(holder.transform, state, "carried (a copy of the keeper's overhead atom, pose 1)", overhead, true, false);
+                    Draw(holder.transform, state, "on the cart (a copy of the keeper's overhead atom, pose 2, as Cargo.cs)", overhead, false, true);
+                    if (ground != null) Draw(holder.transform, state, "on the ground (a copy of a ground drop's atom, pose 2)", ground, false, false);
                     yield return null;
                 }
             }
             finally
             {
-                HalloweenSwap.End();
+                EventHeadSwap.End();
                 UnityEngine.Object.Destroy(holder);
             }
         }
 
         // One atom kind, the swap in one state: head 1050 and head 1051 on a fresh copy each, then 1051 on a copy that
         // showed 1050 first.
-        private static void Draw(Transform holder, bool on, string what, DropViewAtomMesh source, bool overheadPose, bool cart)
+        private static void Draw(Transform holder, string state, string what, DropViewAtomMesh source, bool overheadPose, bool cart)
         {
-            string state = on ? "on" : "off";
             foreach (int head in new[] { 1050, 1051 })
             {
                 DropViewAtomMesh view = Copy(source, holder, overheadPose);

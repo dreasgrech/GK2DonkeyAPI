@@ -52,8 +52,14 @@ style keeps the refusal).
   All harmless while riding.
 - **Two zombies are normal game play:** `OverheadStackLimit = 1 + extra_overhead`, and nothing assumes at most one
   zombie.
-- **No whole-save sweep** looks for a zombie's item by GUID or deletes a stored zombie without one. A zombie lent
-  to the save as a ground drop (`LendCargoToSave`) is safe, even if the mod is removed later.
+- **One whole-save sweep looks for a zombie's item by GUID**, once, for a save written before game 1.014: the save
+  fixer `SaveCodeFixes_Helper.RestoreLostZombieBodies`. It finds a zombie lent to the save as a ground drop
+  (`LendCargoToSave`; dropped and queued drops of every scene) and leaves it, or moves it onto the spot its zombie
+  last stood when it lies within 4 of it. It drops a zombie's item again only when it is nowhere (in no drop, no
+  hands, no world object's inventory), which a lent zombie never is, and it deletes no zombie.
+  So a lent zombie is safe, even if the mod is removed later; the restore takes it back onto its cart by its GUID
+  wherever it lies in the cart's scene (`Persistence.TakeDropBack`, since 2026-12-19; before, only within 3 of the
+  cart, so one the fixer moved stayed on the ground).
 
 ## 2. The serious catch: an inventory add copies the zombie's body away from it
 

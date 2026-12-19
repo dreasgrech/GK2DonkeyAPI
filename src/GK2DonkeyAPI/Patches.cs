@@ -294,8 +294,9 @@ namespace GK2DonkeyAPI
     }
 
     // Cargo on the cart lives in the temporary donkey's inventory, which no save contains. Right before the game
-    // serializes a save (every save path ends in this static method, after which PrepareToSave runs) the cargo is
-    // handed back to the keeper (hands, then dropped at his feet), so the drops are part of the save being written.
+    // serializes a save (every save path ends in this static method, after which PrepareToSave runs) every cart lends
+    // its cargo to the save as drops at the cart (the old summoned cart hands its own back to the keeper), so the drops
+    // are part of the save being written; the postfix takes them back onto the carts.
     [HarmonyPatch(typeof(SaveSystem), nameof(SaveSystem.Save))]
     internal static class SaveSystem_Save_Patch
     {

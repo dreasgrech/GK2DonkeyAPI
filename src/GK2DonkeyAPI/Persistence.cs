@@ -1038,8 +1038,16 @@ namespace GK2DonkeyAPI
             }
         }
 
-        // The item with this GUID off the ground of its scene (or the scene's queue) within ReclaimRadius of where its
-        // cart stood, or null when it isn't there (picked up, moved, gone).
+        // The item with this GUID off the ground of its cart's scene (dropped, or in the scene's queue), wherever it lies
+        // there, or null when it isn't in that scene (picked up, gone; one moved to another scene is said and stays).
+        // Taken by its id, not by where it lies (the user, 2026-12-19): the side file belongs to this save (an older one
+        // is set aside at the load) and names the item as this cart's, which the lend put down at the cart. The ground
+        // can move it before the restore runs: the game's save fixer for saves before 1.014 moves a zombie's body lying
+        // within 4 of the spot where its zombie last stood onto that spot (SaveCodeFixes_Helper.RestoreLostZombieBodies),
+        // one before 1.013 a sunken drop onto a GD point (RelocateSunkenDrops), and a queued drop is placed at an open
+        // spot near where it was put. The 3 of the old rule (ReclaimRadius) is only what counts as "where the cart
+        // stood" in the log. Two drops of one id (a copy made before this load): the nearer goes on the cart, the other
+        // stays, said.
         private static Item TakeDropBack(string sceneId, string guid, Vector3 near)
         {
             GameSceneData sd;
@@ -1055,21 +1063,37 @@ namespace GK2DonkeyAPI
             {
                 return null;
             }
-            DropData d = sd.droppedItems.Find(x => SameGuid(x, guid)) ?? sd.queuedDrops.Find(x => SameGuid(x, guid));
+            DropData d = null;
+            bool queued = false;
+            int found = 0;
+            float best = float.MaxValue;
+            Nearest(sd.droppedItems, guid, near, false, ref d, ref queued, ref found, ref best);
+            Nearest(sd.queuedDrops, guid, near, true, ref d, ref queued, ref found, ref best);
             if (d == null)
             {
+                string elsewhere = DropElsewhere(sceneId, guid);
+                if (elsewhere != null)
+                {
+                    Plugin.Log.LogInfo($"Persistence: item {guid} of a cart in {sceneId} lies {elsewhere}; it stays there.");
+                }
                 return null;
             }
-            Vector3 at = d.Position;
-            if (new Vector2(at.x - near.x, at.z - near.z).magnitude > ReclaimRadius)
+            if (found > 1)
             {
-                Plugin.Log.LogInfo($"Persistence: {d.Item?.id} lies {Vector3.Distance(at, near):F1} from where its cart stood; it stays where it is.");
-                return null;
+                Plugin.Log.LogWarning($"Persistence: {found} drops of one item ({d.Item?.id} {guid}) lie in {sceneId}: the one {best:F1} from where its cart stood goes back on the cart, the other(s) stay where they lie (the item was copied before this load).");
+            }
+            if (best > ReclaimRadius)
+            {
+                Plugin.Log.LogInfo($"Persistence: {d.Item?.id} {guid} lay {best:F1} from where its cart stood ({(queued ? "in the scene's queue" : "on the ground")} at {d.Position:F1}); taken back onto the cart by its id (the game's save fixer moves a zombie's body to where the zombie last stood).");
             }
             try
             {
                 Item it = d.Item;
                 MainGame.Instance.dropSystem.RemoveDrop(d, sceneId);
+                if (it?.UniqueId != null)
+                {
+                    ZombieRoster.CancelReturn(it.UniqueId); // as the game's own pickup off the ground (BigDropInteractionHandler.Interact): no delivery brings it back from here; its Follow stays (the arrow is over the cart now)
+                }
                 return it;
             }
             catch (Exception e)
@@ -1077,6 +1101,52 @@ namespace GK2DonkeyAPI
                 Plugin.Log.LogWarning($"Persistence: taking {d.Item?.id} back off the ground failed; it stays there: {e.Message}");
                 return null;
             }
+        }
+
+        // The drop of this GUID in the list nearest to 'near' so far (flat distance), and how many there are.
+        private static void Nearest(List<DropData> drops, string guid, Vector3 near, bool isQueue, ref DropData d, ref bool queued, ref int found, ref float best)
+        {
+            if (drops == null) return;
+            for (int k = 0; k < drops.Count; k++)
+            {
+                DropData x = drops[k];
+                if (x == null || x.IsRemoving || !SameGuid(x, guid)) continue;
+                found++;
+                Vector3 at = x.Position;
+                float dist = new Vector2(at.x - near.x, at.z - near.z).magnitude;
+                if (dist < best || d == null)
+                {
+                    best = dist;
+                    d = x;
+                    queued = isQueue;
+                }
+            }
+        }
+
+        // Where a drop of this GUID lies outside its cart's scene ("in <scene> at <position>"), or null: for the log only.
+        private static string DropElsewhere(string sceneId, string guid)
+        {
+            try
+            {
+                List<GameSceneData> scenes = MainGame.WorldData?.gameSceneDataList;
+                if (scenes == null) return null;
+                for (int s = 0; s < scenes.Count; s++)
+                {
+                    GameSceneData sd = scenes[s];
+                    if (sd == null || sd.id == sceneId) continue;
+                    DropData d = null;
+                    bool queued = false;
+                    int found = 0;
+                    float best = float.MaxValue;
+                    Nearest(sd.droppedItems, guid, Vector3.zero, false, ref d, ref queued, ref found, ref best);
+                    Nearest(sd.queuedDrops, guid, Vector3.zero, true, ref d, ref queued, ref found, ref best);
+                    if (d != null) return $"in {sd.id} at {d.Position:F1}{(queued ? " (in the scene's queue)" : "")}";
+                }
+            }
+            catch
+            {
+            }
+            return null;
         }
 
         private static bool SameGuid(DropData d, string guid)

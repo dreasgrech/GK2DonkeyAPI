@@ -214,5 +214,42 @@ bool IsSubOf(TypeDefinition t, string baseName) { var b = t.BaseType; while (b !
     if (!verdict.Identical) fails++;
   }
 }
+// Taking a worker back from its station while riding (HeadReroute.cs, ZombieStations_TakeBack_Patch): every game
+// method that calls ZombieSystemData.PutZombieFromGameSceneToStoreForPlayer, the walking zombie's own pickup and the
+// system itself aside, must be one of the patch's targets, with its question (Interact -> HasInteraction, Interact2 ->
+// HasInteraction2), or the cart's "no zombies" rule has a hole. Game 1.014 moved the power source's take onto
+// Interact2 and nothing noticed it but the audit (docs/game-update-27480838.md). The targets are read from the built
+// patch's TargetMethods iterator: each ldtoken of a type followed by the ldstr of a method name.
+{
+  var targets = new HashSet<string>();
+  var patch = mod.GetTypes().FirstOrDefault(t => t.Name == "ZombieStations_TakeBack_Patch");
+  foreach (var nested in patch?.NestedTypes ?? new Mono.Collections.Generic.Collection<TypeDefinition>())
+    foreach (var m in nested.Methods.Where(m => m.HasBody && m.Name == "MoveNext")) {
+      string? type = null;
+      foreach (var ins in m.Body.Instructions) {
+        if (ins.OpCode == OpCodes.Ldtoken && ins.Operand is TypeReference tr) type = tr.Name;
+        else if (ins.OpCode == OpCodes.Ldstr && type != null) { targets.Add(type + "." + (string)ins.Operand); type = null; }
+      }
+    }
+  var callers = new List<string>();
+  foreach (var t in game.GetTypes()) {
+    if (t.Name == "ZombieSystemData" || t.Name == "ZombieInteractionHandler") continue;
+    foreach (var m in t.Methods.Where(m => m.HasBody))
+      if (m.Body.Instructions.Any(i => i.Operand is MethodReference r && r.Name == "PutZombieFromGameSceneToStoreForPlayer"))
+        callers.Add(t.Name + "." + m.Name);
+  }
+  var holes = new List<string>();
+  foreach (var c in callers) {
+    string question = c.EndsWith(".Interact2") ? c[..^".Interact2".Length] + ".HasInteraction2"
+      : c.EndsWith(".Interact") ? c[..^".Interact".Length] + ".HasInteraction" : "";
+    if (!targets.Contains(c)) holes.Add(c);
+    if (question.Length == 0) holes.Add(c + " (not an Interact: read it by hand)");
+    else if (!targets.Contains(question)) holes.Add(question);
+  }
+  bool good = patch != null && targets.Count > 0 && callers.Count > 0 && holes.Count == 0;
+  Console.WriteLine((good ? "PASS" : "FAIL") + $" every station that takes its worker back is marked for the cart ({callers.Count} callers, {targets.Count} targets)"
+    + (holes.Count == 0 ? "" : "; missing: " + string.Join(", ", holes)));
+  if (!good) fails++;
+}
 Console.WriteLine(fails == 0 ? "ALL PASS" : "FAILURES: " + fails);
 return fails;

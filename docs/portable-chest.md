@@ -219,7 +219,7 @@ and never touches items inside, `Inventory.cs:132-199`). The risks are these, ea
 - **Hitching hands the chest over first**, before the view is re-made or anything can fail (a failure used to leave a hidden chest on an unregistered instance that no save hook visits).
 - **The zone guard the design asked for exists** (`WorldZoneData.TryAddWgoData` prefix: a riding chest is refused, except for the mod's own adds), and every set-down removes before it adds.
 - **The open-from-cart patch never falls through** to the game's handler on a stand-in (that would open the stand-in's own empty inventory; items put there would be nobody's), and a dropped stand-in is non-interactable at once.
-- **Only the player's own door press is refused.** A scripted teleport (a quest flow, a fight, a cutscene) has already taken control and needs the teleport to finish; refusing it froze the keeper. Those set the chest down at the cart and go ahead.
+- **No door is refused.** Every teleport to another scene (the player's door, a quest flow, a fight, a cutscene, map travel) sets the chest down at the cart and goes ahead: the game's doors are scripted teleports that take control first, and refusing one froze the keeper (§4b, decision 3).
 - The save stands the chest at the cart **data-only** (shown, zoned), the rig keeps it, the stand-in and the 0 slots stay; the postfix hides it again, and the next tick does so if the postfix never ran. Ground height is corrected only in the keeper's own scene. `Restore` requires a cart. The reclaim ring allows for the cart body behind the donkey root and logs every refusal.
 
 **A third review (2026-10-09, of the code as fixed) found no loss or duplication path and eight hardening points, all
@@ -293,11 +293,13 @@ pool, so adding a cut in an unloaded scene is the normal state of every placed o
 
 | Option | How | Risks |
 |---|---|---|
-| **Refuse the door** (chosen for v1) | Harmony prefix on `Teleport`, `__result = false`, before `CanTeleport`, when riding with a chest aboard and the destination scene differs. Message: "Set the chest down before going through." Same-scene teleports pass | Fewest unknowns. Map fast travel (`MapPageWidget.cs:300`) closes the map and runs its expression regardless of the result; a door script may have played a sound first |
+| **Refuse the door** (the first plan for v1: built 2026-10-06, replaced 2026-10-09, see below) | Harmony prefix on `Teleport`, `__result = false`, before `CanTeleport`, when riding with a chest aboard and the destination scene differs. Message: "Set the chest down before going through." Same-scene teleports pass | Fewest unknowns. Map fast travel (`MapPageWidget.cs:300`) closes the map and runs its expression regardless of the result; a door script may have played a sound first |
 | Set down at the door | In the same prefix, while the old scene is still loaded: the normal set-down at a clear spot near the keeper | The chest could block the doorway; fast travel would leave it far away |
 | Carry through (later) | After the new scene started (`OnPlayerTeleported`, scene id changed, old scene unloaded): remove from zones → `oldScene.wgoDataList.Remove` → `Cache.RemoveWgoDataFromCache` → reset GD points (`RewriteGdPointsData(empty)`, `gdPointsRegistered = false`) → `newScene.AddWgoData(chest)` (public; auto-zones) → remove from that zone again. Never `MoveWgoDataToAnotherGameScene`: its `OnRemove` loses town quality, scripts and GD points for good | If the old scene stays loaded (`disableUnloadOnTeleport`, asset data, check at runtime) the view cache throws on the duplicate key; the `Start` race only on the 30 s timeout |
 
-Carry-through is viable and documented for a later version. v1 refuses the door.
+Carry-through is viable and documented for a later version. v1 first refused the door; built instead: the chest is set
+down at the cart and the teleport goes ahead (a refusal froze the keeper: the game's doors take control before
+`Teleport`; corrected here 2026-12-18 from the code).
 
 ## 5. Edge cases
 
@@ -305,8 +307,8 @@ Carry-through is viable and documented for a later version. v1 refuses the door.
 |---|---|
 | Sleep (the save) while the chest rides | §3 save hook: the save holds a normal chest at the cart; restored onto the cart after load |
 | Quit without saving | The last save is untouched and had the chest wherever it was then |
-| Doors to another scene | **v1: the door is refused while a chest is aboard** ("Set the chest down before going through"), by a prefix on `PlayerController.Teleport`. Carrying it through is viable later with the manual route in §4b |
-| Map fast travel with a chest aboard | The same prefix refuses it; the map closes anyway (the game's behaviour) |
+| Doors to another scene | **The chest is set down at the cart and the teleport goes ahead** (a step of the one prefix on `PlayerController.Teleport`, `SceneDoor.cs` `PlayerController_Teleport_Patch`, after the door record and the morgue's note, left out while the chest feature is frozen; message `SayChestStays`). The first plan refused the door (below, §4b); the game's doors are scripted teleports that take control first, so a refusal froze the keeper. Same-scene teleports (the house) pass: the chest rides on. Then the ride is decided at the arrival ([scene-doors.md](scene-doors.md)): with stay-mounted on the mount and its empty cart come along, off the cart is parked at the door by the chest; a chest still aboard then (never seen) is set down at where the cart stood. Carrying it through stays a later step (the user, 2026-12-19) |
+| Map fast travel with a chest aboard | The same prefix: set down at the cart, the travel goes ahead (to another scene; within one scene it rides on) |
 | Build mode, building window or a chest window open | Pickup refused (§4a): they hold the zone's inventories until closed |
 | A zombie on its way to or from the chest | Pickup refused: "A zombie is using this chest." (§4a) |
 | Dismount for any reason, API summon, `Remove` | The chest stays on the standing cart (it's cart cargo, like the rest). When the cart itself goes, it's set down at the cart |
@@ -392,7 +394,7 @@ Then, on a test chest the user builds and empties:
 2. **Space on the bed: the chest takes the whole cart.** No other cargo while a chest rides, and no chest while
    cargo is on the cart; one position to tune. Pair entries (chest + another item) could come later, the layout
    code already handles pairs.
-3. **Doors: refuse the door in v1** (§4b). Carry-through later.
+3. **Doors: the chest is set down at the cart and the teleport goes ahead** (§4b; the first plan, refusing the door, froze the keeper behind the game's scripted doors). Carry-through later.
 4. **Zombie guard: refuse pickup while a zombie targets the chest** (§4a).
 5. **Where it lives: the Donkey API does all the work** (pick-up, hide, stand-in, set-down, save hook, guards,
    door prefix); Saddle Up gets the toggle and labels, as with zombies.

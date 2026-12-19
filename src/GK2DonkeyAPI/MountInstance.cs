@@ -670,7 +670,9 @@ namespace GK2DonkeyAPI
 
             // Every dismount of an instance in the world: the rider comes off, the donkey stays where it is with its
             // cart and cargo (nothing is handed back), and stands from the next frame.
-            private void Park(PlayerController pc, string reason)
+            // at: a door's end (docs/scene-doors.md §3): it stays where it stood when the door was called, in the scene it
+            // was in then, never at its view's place now nor judged against the keeper (he is in another scene by now).
+            private void Park(PlayerController pc, string reason, SceneDoor.Snapshot at = null)
             {
                 mounted = false;
                 if (Ridden == this)
@@ -678,7 +680,26 @@ namespace GK2DonkeyAPI
                     Ridden = null;
                 }
                 gearHideUntilFrame = Time.frameCount + 8;
-                if (donkey != null && donkey)
+                if (at != null)
+                {
+                    SceneId = at.SceneId;
+                    Position = at.Position; // grounded when taken
+                    riderFacingX = at.FacingX;
+                    liftDrawn = 0f;
+                    TierNow();
+                    if (donkey != null && donkey)
+                    {
+                        if (donkey.Data != null && donkey.Data.WorldId != SceneId)
+                        {
+                            DestroyDonkey(); // a view in another scene than its own: made again there (StandTick)
+                        }
+                        else
+                        {
+                            donkey.MainWgoPart?.AnimationComponent?.SetWalkAnimationSpeedMultiplier(S.WalkCycleSpeed.Value);
+                        }
+                    }
+                }
+                else if (donkey != null && donkey)
                 {
                     Position = donkey.Data.Position;
                     Grounded("dismount: " + reason); // a ride ended in the air: under where it flew (Mount.cs)
@@ -958,7 +979,10 @@ namespace GK2DonkeyAPI
             // style when that is next due (StandTick, ComeTo). A mod's ride key leaves a parked cart where it is this way.
             // atTheDoor: the keeper went through a door and is elsewhere (another floor): the cart's ground is judged at
             // its own level, not his (LeaveCartAtTheDoor).
-            internal Instance Unhitch(PlayerController pc, out string why, bool atTheDoor = false)
+            // door: a door into another scene (HandleSceneDoor): the split is data only, the cart left where it stood when the
+            // door was called (its ground judged then, with the keeper on it), in the scene left; the ridden view is made
+            // again by the caller.
+            internal Instance Unhitch(PlayerController pc, out string why, bool atTheDoor = false, SceneDoor.Snapshot door = null)
             {
                 why = null;
                 if (!HasDonkey || !HasCart)
@@ -967,13 +991,13 @@ namespace GK2DonkeyAPI
                     return null;
                 }
                 GameScene scene = LoadedScene(SceneId);
-                bool viewed = scene != null && HasViewObject;
-                if (mounted && !viewed)
+                bool viewed = door == null && scene != null && HasViewObject;
+                if (mounted && !viewed && door == null)
                 {
                     why = UiWords.SayNotRightNow.English;
                     return null;
                 }
-                if (mounted)
+                if (mounted && door == null)
                 {
                     // Ridden, the cart stays where it is drawn: not over water or off a ledge (SafeGround.cs). A standing
                     // cart stands on judged ground already (the dismount's check), and the keeper may be far away at
@@ -992,9 +1016,9 @@ namespace GK2DonkeyAPI
                 float gapWorld = viewed ? HitchGapWorld : Looks.HitchGapWorldFor(this);
                 var cart = new Instance(NextId(OwnerId), OwnerId, ephemeral: false, hasDonkey: false, hasCart: true)
                 {
-                    Position = stood + HitchDirFor(this, riderFacingX) * gapWorld,
-                    SceneId = SceneId,
-                    riderFacingX = riderFacingX,
+                    Position = door != null ? door.CartStand : stood + HitchDirFor(this, riderFacingX) * gapWorld,
+                    SceneId = door != null ? door.SceneId : SceneId,
+                    riderFacingX = door != null ? door.FacingX : riderFacingX,
                     // Kept with the save as its donkey is; a cart left by the summon is the keeper's, kept too.
                     Persist = Persist || Ephemeral,
                 };
@@ -1010,8 +1034,12 @@ namespace GK2DonkeyAPI
                 else
                 {
                     // No view to rebuild (Restyle's spawn needs the loaded scene): the style changes on the data, and the
-                    // Ride-style view is built when its scene is loaded or it is called to the keeper.
-                    DestroyDonkey(); // a stale reference at most
+                    // Ride-style view is built when its scene is loaded or it is called to the keeper. At a door the caller
+                    // makes it (MoveThroughDoor takes the old one down, live or gone with its scene).
+                    if (door == null)
+                    {
+                        DestroyDonkey(); // a stale reference at most
+                    }
                     activeStyle = MountStyle.Ride;
                     lastMirrored = (AnimationState)(-1);
                     lastWalkMultiplier = 0f;

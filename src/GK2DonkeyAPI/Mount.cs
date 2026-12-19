@@ -472,6 +472,36 @@ namespace GK2DonkeyAPI
                     return;
                 }
 
+                // A teleport into another scene (docs/scene-doors.md §3): decided once, at its arrival, under the black
+                // screen, before anything else of the frame (the door checks below would read the old view). Until the
+                // arrival the ride waits: nothing while the view is gone with its scene, and no Follow in the frames the
+                // keeper's scene is the destination's already while he still stands at the door (the new scene's
+                // GameScene.Start writes it before the teleport moves him).
+                bool holdPlace = false;
+                SceneDoor.Record door = SceneDoor.Current;
+                if (door != null && door.Cross && !door.Handled)
+                {
+                    if (door.Arrived)
+                    {
+                        HandleSceneDoor(pc, scene, door);
+                        return;
+                    }
+                    if (donkey == null || !donkey)
+                    {
+                        donkey = null;
+                        return;
+                    }
+                    holdPlace = scene.Id != SceneId;
+                }
+                else if (door == null && SceneId != scene.Id)
+                {
+                    // The guard: outside any door a ridden mount stands in the keeper's scene. Not so, its place belongs to
+                    // the scene it names: parked there before Follow writes a place of the keeper's scene over it.
+                    Plugin.Log.LogWarning($"Mount: {Describe()} is ridden in {scene.Id} but stands in {SceneId}, outside any door; the ride ends, it stays at {Position:F2} in {SceneId}.");
+                    Dismount(pc, "scene changed", TakeDoorSnapshot(pc, atTheDoor: false));
+                    return;
+                }
+
                 if (Plugin.TuningKeys.Value)
                 {
                     TuningKeys(pc);
@@ -504,32 +534,17 @@ namespace GK2DonkeyAPI
                     return;
                 }
 
-                // Unity null: the scene that owned the view was unloaded (door to another scene) or the game removed it.
+                // Unity null outside a door (a door's own scene change is HandleSceneDoor's, above): the game removed the
+                // view in the keeper's own scene. Made again under him, or the ride ends where it stood.
                 if (donkey == null || !donkey)
                 {
                     donkey = null;
-                    if (!pc.IsControlsEnabled)
-                    {
-                        // Still teleporting: the keeper's scene id and position are rewritten only once the new scene
-                        // is up (PlayerController.Teleport), and control comes back after that. Dismounting now would
-                        // set the cargo down at the old door; waiting puts it at his feet where he arrives.
-                        return;
-                    }
-                    // A chest on the cart belongs to the scene left behind: set down there, where the cart stood, before
-                    // the ride goes on or ends (docs/portable-chest.md §4b; carrying it through is a later step).
-                    ChestRig.SetDownAt(Position, "scene change");
-                    if (!Plugin.StayMountedThroughDoors.Value || !MountRules.Allowed(MountFeature.StayThroughDoors))
-                    {
-                        Dismount(pc, "scene changed");
-                        return;
-                    }
                     if (!TrySpawn(pc, scene))
                     {
                         Dismount(pc, "could not re-summon the donkey");
                         return;
                     }
-                    SceneId = scene.Id;
-                    Plugin.Log.LogInfo("Mount: donkey re-summoned after scene change.");
+                    Plugin.Log.LogInfo($"Mount: {Describe()}'s view was gone outside a door; made again at the keeper in {scene.Id}.");
                 }
 
                 StepTrace.Mark("ride: the rules polled, the view checked");
@@ -563,10 +578,13 @@ namespace GK2DonkeyAPI
                 }
 
                 StepTrace.Mark("ride: the speed");
-                Flight.Tick(this); // the flying experiment (Flying tab): off by default, then no lift
-                StepTrace.Mark("ride: flight (Flight.Tick)");
-                Follow(pc);
-                ChestRig.Follow();
+                if (!holdPlace) // a door's early frames: the keeper's scene is the destination's, he isn't moved yet (above)
+                {
+                    Flight.Tick(this); // the flying experiment (Flying tab): off by default, then no lift
+                    StepTrace.Mark("ride: flight (Flight.Tick)");
+                    Follow(pc);
+                    ChestRig.Follow();
+                }
                 StepTrace.Mark("ride: follow, the chest");
                 RevealDonkeyIfDue();
                 if (partsReady)
@@ -1082,6 +1100,157 @@ namespace GK2DonkeyAPI
                 return true;
             }
 
+            // ------------------------------------------------------------------ a door into another scene
+
+            // The destination's light comes with the arrival (ApplyTeleportArrival sets it right after the event; at once
+            // when the presets are loaded, else when they are): the indoor rows read it. Waited for this many frames at
+            // most, never past control coming back.
+            private const int DoorLightWaitFrames = 10;
+
+            // The ridden mount at a teleport's arrival in another scene (docs/scene-doors.md §3, the table), once, under the
+            // black screen. In order:
+            //   the old summon: with stay-mounted in effect made again in the destination, else it ends as always;
+            //   stay-mounted not in effect: the ride ends at the door, parked in the scene left where it stood ("scene changed");
+            //   riding indoors not allowed and the destination indoors: the same, "indoors";
+            //   the cart not allowed there: the cart stays at the door (where it stood; its ground judged when the door was
+            //   called, else the ride ends there), the mount goes on in the Ride style (Unhitched; the morgue armed);
+            //   otherwise the mount moves: its view made again at the keeper in the destination, its babies with it.
+            // Either way the mount, its cart and its babies end up wholly over there or at the door in the scene left.
+            private void HandleSceneDoor(PlayerController pc, GameScene scene, SceneDoor.Record door)
+            {
+                string light = EnvironmentEngine.Instance?.TimesOfDay?.name;
+                if (light != door.Preset && Time.frameCount - door.ArrivedFrame < DoorLightWaitFrames && !pc.IsControlEnabledByType(TakenControlType.ByTeleport))
+                {
+                    return; // the destination's light not set yet: a frame more under the black
+                }
+                door.Handled = true;
+                SceneDoor.Snapshot at = door.Ridden != null && door.Ridden.Mount == this ? door.Ridden : TakeDoorSnapshot(pc, atTheDoor: false);
+                bool stay = Plugin.StayMountedThroughDoors.Value && MountRules.Allowed(MountFeature.StayThroughDoors);
+                bool inside = IsIndoors();
+                Plugin.Log.LogInfo($"Mount: {Describe()} through the door {door.Describe()}, arrived at frame {door.ArrivedFrame} (now {Time.frameCount}), the light '{light}'{(light != door.Preset ? " (NOT the door's yet)" : "")}, {(inside ? "indoors" : "outdoors")}; stay-mounted {(stay ? "in effect" : "not in effect")}; it stood at {at.Position:F2} in {at.SceneId}{(at.Judged ? "" : " (taken at the arrival)")}.");
+                if (ChestRig.Aboard)
+                {
+                    // The Teleport patch set it down when the door was called; one aboard still belongs to the scene left.
+                    ChestRig.SetDownAt(at.CartPoint, "scene change");
+                }
+                if (Ephemeral)
+                {
+                    if (!stay)
+                    {
+                        Dismount(pc, "scene changed");
+                        return;
+                    }
+                    MoveThroughDoor(pc, scene, at);
+                    return;
+                }
+                if (!stay)
+                {
+                    Dismount(pc, "scene changed", at);
+                    return;
+                }
+                if (Plugin.DismountIndoors.Value && inside)
+                {
+                    Dismount(pc, "indoors", at);
+                    return;
+                }
+                if (activeStyle == MountStyle.Cart && !CartAllowedHere())
+                {
+                    if (at.CartCantStay != null)
+                    {
+                        Plugin.Log.LogInfo($"Mount: {Describe()} can't leave its cart at the door ({at.CartCantStay}); the ride ends there.");
+                        Dismount(pc, "indoors", at);
+                        return;
+                    }
+                    CargoSheet.Abort("the cart left at the door");
+                    TakeViewDown(); // the split is data only: the view (in Cart style) goes before the style changes
+                    Instance cart = Unhitch(pc, out string no, door: at);
+                    if (cart == null)
+                    {
+                        Plugin.Log.LogInfo($"Mount: {Describe()} can't leave its cart at the door ({no}); the ride ends there.");
+                        Dismount(pc, "indoors", at);
+                        return;
+                    }
+                    Plugin.Log.LogInfo($"Mount: {Describe()} rides on into {scene.Id}; its cart stays at the door in {cart.SceneId} as {cart.Describe()} with {cart.CargoRig.Count} item(s).");
+                    MorgueHandover.Arm(cart, "indoors", rider: true);
+                    MoveThroughDoor(pc, scene, at);
+                    if (mounted && Ridden == this)
+                    {
+                        Mounts.RaiseMounted(activeStyle); // the ride goes on in the Ride style, as after a same-scene door's unhitch (Restyle)
+                    }
+                    return;
+                }
+                MoveThroughDoor(pc, scene, at);
+            }
+
+            // The ridden mount into the keeper's new scene: its old view gone (back to the pool; or gone with its scene), its
+            // scene the keeper's, a view made at him (prepared next frame: the rider, the cart and its cargo, as at a summon),
+            // and every baby of it out of its reach placed by it (as when it is called to the keeper: docs/foals-called.md).
+            // A view that can't be made parks it at the door.
+            private void MoveThroughDoor(PlayerController pc, GameScene scene, SceneDoor.Snapshot at)
+            {
+                Flight.Release(this, "door to " + scene.Id);
+                TakeViewDown();
+                string from = SceneId;
+                SceneId = scene.Id;
+                Position = pc.PlayerData.position.Value; // where the view is made (TrySpawn); BringFarBabies measures from here
+                if (!TrySpawn(pc, scene))
+                {
+                    Dismount(pc, "could not re-summon the donkey", at);
+                    return;
+                }
+                pc.PhysicalBody.SpeedMultiplier = S.SpeedMultiplier.Value;
+                if (!S.AutoSeat.Value)
+                {
+                    ApplySeat(pc, S.SeatOffset.Value);
+                }
+                ApplyPoseNow();
+                int came = Ephemeral ? 0 : BringFarBabies("came through the door with its parent");
+                Plugin.Log.LogInfo($"Mount: {Describe()} came through the door from {from} into {scene.Id} under the keeper ({activeStyle}, {CargoRig.Count} item(s) on it){(came > 0 ? $", {came} baby(ies) with it" : "")}.");
+            }
+
+            // The ridden view down at a door, the rider's seat put back first (as Restyle does): a live one (its scene kept
+            // loaded) back to the pool; one gone with its scene was let go already (OnViewDestroyedByGame).
+            private void TakeViewDown()
+            {
+                RestoreSeat();
+                if (HasViewObject)
+                {
+                    DestroyDonkey();
+                }
+                else
+                {
+                    donkey = null;
+                    partsReady = false;
+                }
+            }
+
+            // The ridden mount as it is now, for a door (SceneDoor.Begin; docs/scene-doors.md §3): its scene, its grounded
+            // place (the view's, as Park reads it, under where it flies), its facing, the cart's point and where its cart
+            // would stand if left here (Unhitch's place), and whether the cart may stay here, judged with the keeper on it.
+            // Not at the door (atTheDoor false: at the arrival, or the guard): nothing judged, the cart can't be left.
+            internal SceneDoor.Snapshot TakeDoorSnapshot(PlayerController pc, bool atTheDoor)
+            {
+                bool viewed = donkey != null && donkey;
+                Vector3 stood = viewed ? donkey.Data.Position : Position;
+                stood.y -= liftDrawn;
+                var s = new SceneDoor.Snapshot
+                {
+                    Mount = this,
+                    SceneId = SceneId,
+                    Position = stood,
+                    FacingX = riderFacingX,
+                    CartPoint = CartPoint(),
+                    Judged = atTheDoor,
+                };
+                if (HasDonkey && HasCart)
+                {
+                    float gap = viewed ? HitchGapWorld : Looks.HitchGapWorldFor(this);
+                    s.CartStand = stood + HitchDirFor(this, riderFacingX) * gap;
+                    s.CartCantStay = !atTheDoor ? "not judged at the door" : pc == null ? "no keeper" : WhyCartCannotStayHere(pc);
+                }
+                return s;
+            }
+
             // The letterbox bars of a staged scene (Flow_Cinematic, Flow_SetControlActive with cinematic).
             private static bool CinematicShown()
             {
@@ -1111,7 +1280,9 @@ namespace GK2DonkeyAPI
                 }
             }
 
-            private void Dismount(PlayerController pc, string reason)
+            // at: a door's end (docs/scene-doors.md §3): parked where it stood when the door was called (Park), not where its
+            // view is now.
+            private void Dismount(PlayerController pc, string reason, SceneDoor.Snapshot at = null)
             {
                 Flight.Release(this, "dismount: " + reason);
                 // Not where the keeper is already elsewhere or rides on: a door (indoors, a scene change), a failed
@@ -1127,7 +1298,7 @@ namespace GK2DonkeyAPI
                 }
                 if (!Ephemeral)
                 {
-                    Park(pc, reason);
+                    Park(pc, reason, at);
                     return;
                 }
                 ChestRig.SetDownAt(CartPoint(), "dismount: " + reason); // the summon's cart goes away with the ride

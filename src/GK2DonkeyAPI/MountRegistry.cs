@@ -455,29 +455,47 @@ namespace GK2DonkeyAPI
         {
             if (!Instance.IsInGame(out PlayerController pc, out GameScene scene))
             {
-                bool gone;
+                bool gone, inGame = false, inFlight = false;
                 try
                 {
                     gone = MainGame.Instance == null || MainGame.PlayerData == null || MainGame.Instance.GameSave == null;
+                    if (!gone)
+                    {
+                        inGame = MainGame.Instance.gameState == MainGame.GameState.InGame;
+                        inFlight = SceneDoor.InFlight(MainGame.PlayerController);
+                    }
                 }
                 catch
                 {
                     gone = true;
                 }
                 InstanceControls.Clear();
-                if (gone)
+                // No current scene (docs/scene-doors.md section 3 step 4): the game gone, out of the game (the menu, a teleport it
+                // cancelled), or a teleport between its scene unloading and the next one up (13-14 frames measured).
+                switch (SceneDoor.DecideNoScene(gone, instances.Count > 0, Ridden != null, inGame, inFlight))
                 {
-                    if (instances.Count > 0)
-                    {
+                    case SceneDoor.NoScene.CleanupAll:
+                        SceneDoor.Clear("left the game");
                         ForceCleanup("left the game");
-                    }
-                }
-                else if (Ridden != null)
-                {
-                    // No current scene for a moment (a scene loading): the ride ends as it always did; the instances
-                    // standing in the world stay, their views come back with their scenes.
-                    Plugin.Log.LogInfo("Mount: no current scene; the ride ends, the donkeys and carts in the world stay.");
-                    EndRideOnly("left the game");
+                        break;
+                    case SceneDoor.NoScene.EndRide:
+                        SceneDoor.Clear("left the game");
+                        Plugin.Log.LogInfo("Mount: no current scene, out of the game; the ride ends, the donkeys and carts in the world stay.");
+                        EndRideOnly("left the game");
+                        break;
+                    case SceneDoor.NoScene.Hold:
+                        SceneDoor.Record door = SceneDoor.Current;
+                        if (door != null && !door.HoldSaid)
+                        {
+                            door.HoldSaid = true;
+                            Plugin.Log.LogInfo($"Mount: no current scene during the door {door.Describe()}; the ride waits for the arrival.");
+                        }
+                        break;
+                    case SceneDoor.NoScene.EndRideOdd:
+                        // the instances standing in the world stay, their views come back with their scenes
+                        Plugin.Log.LogWarning("Mount: no current scene in the game outside any teleport; the ride ends, the donkeys and carts in the world stay.");
+                        EndRideOnly("left the game");
+                        break;
                 }
                 return;
             }
@@ -487,6 +505,10 @@ namespace GK2DonkeyAPI
             object save = MainGame.Instance.GameSave;
             if (!ReferenceEquals(save, lastGameSave))
             {
+                if (SceneDoor.Current != null && !ReferenceEquals(SceneDoor.Current.Save, save))
+                {
+                    SceneDoor.Clear("another game was loaded"); // a teleport of the old game's
+                }
                 if (lastGameSave != null && instances.Count > 0)
                 {
                     // Their cargo belongs to the old game: setting it down here would put it into the new one.
@@ -557,6 +579,14 @@ namespace GK2DonkeyAPI
                 catch (Exception e)
                 {
                     Plugin.Log.LogWarning("Mount: corpse into the morgue: " + e.Message);
+                }
+                try
+                {
+                    SceneDoor.Tick(pc); // the door's record ends with its control back (after the ridden frame handled the arrival)
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Mount: the door's record: " + e.Message);
                 }
             }
             List<Instance> all;

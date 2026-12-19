@@ -91,7 +91,12 @@ Each one says why.
   - Its view is spawned whenever that scene is loaded, and destroyed by the game when the scene unloads (the
     `Wgo.OnDestroy` prefix restores colours and renderers first).
   - The instance, its settings and its cargo list are kept in memory, and the view comes back when the scene does.
-  - The ridden instance goes through doors as before (StayMountedThroughDoors) and moves to the new scene.
+  - The ridden instance and a door that loads another scene (or the map's travel to another scene): decided once at
+    the arrival ([scene-doors.md](scene-doors.md)). With StayMountedThroughDoors it moves: its old view goes, its
+    `SceneId` becomes the new scene and a view is made there under the keeper, its babies brought along. Without it
+    (or riding indoors off into an indoor scene) it is parked at the door in the scene left, where it stood when the
+    door was called. A cart not allowed indoors is left at the door the same way (a data-only unhitch). Standing,
+    dormant and other-scene instances are never touched by a door.
 - **Saves:**
   - **Registered instances:** right before the game writes a save (`SaveSystem.Save`), each one's cargo is added as
     ground drops at its cart, in its scene, and so is written into the save. Right after the save, those drops are

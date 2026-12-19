@@ -448,6 +448,19 @@ namespace GK2DonkeyAPI
                         MainGame.WorldData.RemoveWgoDataFromGameScene(other);
                         other = null;
                     }
+                    // Game 1.013: the alchemy tower's base chest is a plain "chest" told apart by its tag alone
+                    // (alchemy_chest), which the game itself refuses to move (BuildMoveHelper.IsCustomTagNotMovable): the
+                    // cart refuses it too. A plain chest with that tag, as the game's save fixer makes it.
+                    Vector3? s3 = Spot(Keeper(), 6f);
+                    if (s3 != null && GameBalance.Me.GetDataOrNull<WGODef>("chest") != null)
+                    {
+                        other = new WgoData("chest", s3.Value, scene.Id) { CustomTag = "alchemy_chest" };
+                        scene.AddWgoData(other);
+                        yield return Frames(2);
+                        Check(rig.WhyNotPickUp(other, PC) == UiWords.SayCantBeMoved.English, $"a chest tagged alchemy_chest is refused (\"{rig.WhyNotPickUp(other, PC)}\")");
+                        MainGame.WorldData.RemoveWgoDataFromGameScene(other);
+                        other = null;
+                    }
                 }
 
                 // Pick up through the handler, as the key does; the API events along the way.

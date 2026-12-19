@@ -44,6 +44,13 @@ namespace GK2DonkeyAPI
 
         internal static void OnKeeperTeleported()
         {
+            // The door's record arrived (docs/scene-doors.md section 3): marked only, the ridden mount's frame does the work. Every
+            // door, the self-tests' too.
+            SceneDoor.Record rec = SceneDoor.OnArrived();
+            if (rec == null)
+            {
+                Plugin.Log.LogWarning($"Mount: the keeper arrived through a door no teleport was noted for; the door is taken from where he was a frame ago ({keeperWasAt:F1} in {keeperWasIn ?? "?"}).");
+            }
             SafeSpots.NoteTeleport(); // every door, the self-test's too: nothing judged until it has settled
             if (TestDoorQuiet && !TestDoorRiddenFoalsOnly)
             {
@@ -51,8 +58,10 @@ namespace GK2DonkeyAPI
             }
             doorFrame = Time.frameCount;
             doorPending = true;
-            doorFrom = keeperWasAt;
-            doorFromScene = keeperWasIn;
+            // Where he left from as the door's record has it (read when the teleport was called): the new scene's
+            // GameScene.Start writes his scene id before the teleport moves him, so a frame ago may name the destination.
+            doorFrom = rec != null ? rec.FromPos : keeperWasAt;
+            doorFromScene = rec != null ? rec.FromScene : keeperWasIn;
         }
 
         // Each registry frame, before the instances' own frames (MountRegistry.Tick).
@@ -105,8 +114,11 @@ namespace GK2DonkeyAPI
                 nextIndoorsCheck = Time.unscaledTime + 1f;
                 SteadyIndoors(pd);
             }
-            keeperWasAt = pd.position.Value;
-            keeperWasIn = pd.currentGameSceneId;
+            if (!SceneDoor.InFlight(pc)) // during a teleport the scene id may be the destination's before he is moved (the fallback above)
+            {
+                keeperWasAt = pd.position.Value;
+                keeperWasIn = pd.currentGameSceneId;
+            }
         }
 
         private static void ThroughDoor(PlayerData pd, bool inside)

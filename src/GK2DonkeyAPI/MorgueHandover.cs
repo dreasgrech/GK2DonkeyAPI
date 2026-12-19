@@ -45,7 +45,7 @@ namespace GK2DonkeyAPI
 
             internal static bool Armed => armed != null;
 
-            // PlayerController.Teleport, before anything has faded or moved (PlayerController_Teleport_DoorNote_Patch).
+            // PlayerController.Teleport, before anything has faded or moved (a step of SceneDoor.cs PlayerController_Teleport_Patch).
             internal static void NoteTeleport(TeleportDataBase td)
             {
                 if (td == null || TestDoorQuiet) // a self-test's door is no door to the morgue
@@ -232,24 +232,6 @@ namespace GK2DonkeyAPI
         }
     }
 
-    // Every teleport while the keeper rides: what the door passed (MorgueHandover.NoteTeleport). It never refuses: the
-    // game's doors take control before calling this, and a refusal would leave the keeper frozen (see CartChest's).
-    [HarmonyPatch(typeof(PlayerController), nameof(PlayerController.Teleport))]
-    internal static class PlayerController_Teleport_DoorNote_Patch
-    {
-        private static void Prefix(TeleportDataBase teleportData)
-        {
-            try
-            {
-                if (Mount.IsMounted)
-                {
-                    Mount.MorgueHandover.NoteTeleport(teleportData);
-                }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Mount: noting the door failed: " + e.Message);
-            }
-        }
-    }
+    // Every teleport while the keeper rides notes what the door passed (MorgueHandover.NoteTeleport): a step of the single
+    // Teleport patch (SceneDoor.cs PlayerController_Teleport_Patch), after the door record, before the chest's set-down.
 }

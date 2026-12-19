@@ -372,7 +372,7 @@ namespace GK2DonkeyAPI
         public const string Guid = "dreas.gk2.donkeyapi";
         // The one version of this mod: the plugin's and the API's (Mounts.ApiVersion is read from it). Minor for additions
         // to the API, major for breaking changes; the public and the internal number never differ (decided 2026-10-13).
-        public const string Version = "0.45.4";
+        public const string Version = "0.46.0";
 
         // No pinned game build: at start GameCode compares every game member this DLL uses (the gk2deps.txt manifest
         // tools/DepManifest embedded after the build) with the installed game, feature by feature; docs/dependency-check.md.
@@ -421,10 +421,13 @@ namespace GK2DonkeyAPI
             typeof(ZombieInteractionHandler_HasInteraction_Patch),
             typeof(ZombieInteractionHandler_FormInteractionInfo_Patch),
             typeof(ZombieStations_TakeBack_Patch),
+            typeof(ZombieListCart.ZombieRoster_DropWaitingAt_Patch), // the game's Zombie list and cart zombies (1.014)
+            typeof(ZombieListCart.ZombieRoster_Describe_Patch),
+            typeof(ZombieListCart.ZombieRoster_ShouldDrawTrackArrowOn_Patch), // the list's Follow arrow over a cart
+            typeof(ZombieListCart.ZombieRoster_RefreshVisual_Patch),
             typeof(ChestInteractionHandler_Interact_Patch),
             typeof(ChestInteractionHandler_HasInteraction2_Patch),
-            typeof(PlayerController_Teleport_Patch),
-            typeof(PlayerController_Teleport_DoorNote_Patch),
+            typeof(PlayerController_Teleport_Patch), // every teleport: the door record, the morgue's note, the chest set down (SceneDoor.cs)
             typeof(WorkPlayerState_CanEnter_Patch), // no work state while the mount flies (Flight.cs)
             typeof(Projectile_Launch_Patch), // the arrow leaves the drawn bow while mounted (ArrowOrigin.cs)
             typeof(WorldZoneData_TryAddWgoData_Patch),
@@ -575,7 +578,7 @@ namespace GK2DonkeyAPI
             MountWgoId = Config.Bind("General", "MountWgoId", "npc_donkey",
                 "World object id used for the mount's looks. Only npc_donkey has been tested.");
             StayMountedThroughDoors = Config.Bind("General", "StayMountedThroughDoors", Defaults.Get("General", "StayMountedThroughDoors", true),
-                "Keep riding after a scene change (the donkey is re-summoned in the new scene). Off: dismount at every door.");
+                "Keep riding through a door that loads another scene, and the map's travel to another scene (the mount is made again under the keeper over there; its babies come along; a cart not allowed indoors stays at the door). Off: the ride ends at every door that loads another scene, the mount and its cart left standing at that door.");
             DismountIndoors = Config.Bind("General", "DismountIndoors", Defaults.Get("General", "DismountIndoors", true),
                 "Dismount automatically when entering a building, church or dungeon (the game's indoor lighting presets), and refuse to mount while indoors. The cart has no collider indoors: it rolls through furniture and door frames, which only looks odd.");
             CartIndoors = Config.Bind("General", "CartIndoors", Defaults.Get("General", "CartIndoors", false),

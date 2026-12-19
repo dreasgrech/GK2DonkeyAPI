@@ -487,6 +487,13 @@ closed):
   same one comes), the cart left and fetched, a save and load, the journal reaching a left one, the option off, E on a
   left one, the send-home button.
 
+- **Doors to another scene, the rest** (0.18.0 / API 0.46.0, built 2026-12-19, docs/scene-doors.md; the door scenarios
+  green in the full run of 2026-12-19 03:41, 2668 passed, 0 failed): the two map scenarios were skipped (the test save
+  has no quiet map point in another visited scene), so **map travel to another scene, riding, and other scene to
+  other scene are not yet seen**, though the 0.18.0 notes name map travel. By hand (scene-doors.md section 6): the
+  parked spot at a door looked at, quitting to the menu mid-crossing (`"left the game"`, no warning), and foals set to
+  follow on foot going through a cross-scene door with the keeper when the ride ends there.
+
 ## Undecided
 
 - **Mounts left in the world: the choices taken for the first build** (2026-11-05; docs/leave-mounts.md section 3):

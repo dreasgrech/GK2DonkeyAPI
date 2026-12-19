@@ -1,20 +1,27 @@
 using System;
 using System.Collections;
+using System.Reflection;
 using GK2DonkeyAPI.Api;
+using HarmonyLib;
 using UnityEngine;
 
 namespace GK2DonkeyAPI
 {
     // A zombie with the game's event head on the cart (docs/game-update-26404424.md "Halloween"; the user, 2026-11-04:
-    // "build them now"). The game's Halloween table draws head 1051 as 1060 from 24 October to 7 November; the cart's
-    // views drew the item's icon instead, with a warning, their check comparing the picture with the stored head. A test
-    // zombie with head 1051 on a test cart, the swap forced off and then on (HalloweenSwap, any date), the views drawn
-    // afresh each time: a lying zombie switched on, the stored head's picture off and the table's on, never the icon.
+    // "build them now"). The game's Halloween table draws head 1051 as 1060 from 24 October to 7 November, and since
+    // game 1.014 its Christmas table 1051 as 1061 from 17 December to 10 January; the cart's views drew the item's icon
+    // instead, with a warning, their check comparing the picture with the stored head. A test zombie with head 1051 on a
+    // test cart, the event's table forced off and then on (EventHeadSwap, any date), the views drawn afresh each time: a
+    // lying zombie switched on, the stored head's picture off and the table's on, never the icon.
     internal static class ZombieHeadTests
     {
         private const int Head = 1051;
 
-        internal static IEnumerator EventHeadOnTheCart()
+        internal static IEnumerator EventHeadOnTheCart() => EventHeadOnTheCart(EventHeadSwap.Table.Halloween);
+
+        internal static IEnumerator ChristmasHeadOnTheCart() => EventHeadOnTheCart(EventHeadSwap.Table.Christmas);
+
+        private static IEnumerator EventHeadOnTheCart(EventHeadSwap.Table table)
         {
             PlayerData pd = MainGame.PlayerData;
             if (pd == null || MainGame.ZombieSystemData == null)
@@ -22,7 +29,7 @@ namespace GK2DonkeyAPI
                 SelfTest.Skip("no game loaded");
                 yield break;
             }
-            if (!HalloweenSwap.Begin(out string error))
+            if (!EventHeadSwap.Begin(out string error))
             {
                 SelfTest.Skip(error);
                 yield break;
@@ -32,12 +39,10 @@ namespace GK2DonkeyAPI
             Inventory inv = null;
             try
             {
-                HalloweenSwap.Set(true);
-                int eventHead = HalloweenHeadSkinOverride.Resolve(Head);
-                HalloweenSwap.Set(false);
+                int eventHead = EventHeadSwap.Replace(table, Head);
                 if (eventHead == Head)
                 {
-                    SelfTest.Skip($"the game's table swaps head {Head} for none now (a game update): nothing to draw");
+                    SelfTest.Skip($"the game's {table} table swaps head {Head} for none now (a game update): nothing to draw");
                     yield break;
                 }
                 h = SelfTest.Spawn(SelfTest.Spot(SelfTest.home, 4f) ?? SelfTest.home, true, withCart: true);
@@ -68,7 +73,7 @@ namespace GK2DonkeyAPI
                 if (!added) yield break;
                 foreach (bool on in new[] { false, true })
                 {
-                    HalloweenSwap.Set(on);
+                    EventHeadSwap.Set(on ? table : EventHeadSwap.Table.None);
                     h.I.CargoRig.TestForgetViews();
                     h.I.CargoRig.RefreshViews();
                     yield return SelfTest.Frames(2);
@@ -78,12 +83,38 @@ namespace GK2DonkeyAPI
                     bool drawn = shown != null && Drawn(shown.transform, view.transform);
                     // the picture is the pool's instance since game 1.012, named "<prototype>(Clone)"
                     SelfTest.Check(shown != null && Cargo.PictureName(shown.name) == want && drawn,
-                        $"the swap {(on ? $"on: the game's head {eventHead}" : "off: its own head")} drawn lying on the cart ({want}; shows {(shown == null ? "nothing" : "'" + shown.name + "' " + (drawn ? "drawn" : "switched off"))}, {h.I.CargoRig.PlacedViews.Count} view(s)), not the item's icon");
+                        $"the {table} swap {(on ? $"on: the game's head {eventHead}" : "off: its own head")} drawn lying on the cart ({want}; shows {(shown == null ? "nothing" : "'" + shown.name + "' " + (drawn ? "drawn" : "switched off"))}, {h.I.CargoRig.PlacedViews.Count} view(s)), not the item's icon");
+                }
+                // Game 1.014: the view redraws itself when the event state changes (the game's events setting switched).
+                // Drawn with the swap off, then the swap on and only this view told, as the game's event tells every
+                // zombie view (its private handler; the game-wide notice would also run the game's content refresher).
+                // The event head shown, and no collider switched on (the cart's pass after OnZombieViewRebuilt).
+                EventHeadSwap.Set(EventHeadSwap.Table.None);
+                h.I.CargoRig.TestForgetViews();
+                h.I.CargoRig.RefreshViews();
+                yield return SelfTest.Frames(2);
+                DropViewAtomMesh cartView = h.I.CargoRig.PlacedViews.Count == 1 ? h.I.CargoRig.PlacedViews[0] : null;
+                MethodInfo told = AccessTools.Method(typeof(DropViewAtomMesh), "OnTemporaryEventStateChanged");
+                if (cartView == null || told == null)
+                {
+                    SelfTest.Fail($"the game's own redraw not tried ({(cartView == null ? "no single cart view" : "DropViewAtomMesh.OnTemporaryEventStateChanged not found")})");
+                }
+                else
+                {
+                    EventHeadSwap.Set(table);
+                    told.Invoke(cartView, null);
+                    yield return SelfTest.Frames(2);
+                    DropViewAtomMeshElement now = cartView.MeshElement;
+                    string wantNow = "drops_item_zombie_pose2_t" + eventHead.ToString("D4");
+                    int live = 0;
+                    foreach (Collider c in cartView.GetComponentsInChildren<Collider>(includeInactive: false)) if (c.enabled) live++;
+                    SelfTest.Check(now != null && Cargo.PictureName(now.name) == wantNow && live == 0,
+                        $"the game's own redraw of the cart zombie ({table} on): shows {(now == null ? "nothing" : "'" + now.name + "'")} (want {wantNow}), {live} collider(s) switched on (want 0)");
                 }
             }
             finally
             {
-                HalloweenSwap.End();
+                EventHeadSwap.End();
                 // the zombie off the cart and gone before the donkey (removed with its cart, the item would go and leave
                 // the zombie without it)
                 try

@@ -395,7 +395,9 @@ namespace GK2DonkeyAPI
     // answers the cart's room while riding. With zombies off the cart (CargoZombies off) the station would then
     // unassign its worker and hand it to AddOverheadItem, the head, and the empty-hands rule would lay it on the ground
     // (the bug of 2026-10-05 through another door). Marked here, so the gate can say no for these calls only.
-    // Interact2 (the window) is left alone. With zombies on, the gate's cart answer is right: room means it fits.
+    // Interact2 (the window) is left alone, except where it takes the worker: since game 1.014 the power source takes its
+    // zombie on the Action key (Interact2, asked by HasInteraction2), so those two are marked as well.
+    // With zombies on, the gate's cart answer is right: room means it fits.
     [HarmonyPatch]
     internal static class ZombieStations_TakeBack_Patch
     {
@@ -409,6 +411,8 @@ namespace GK2DonkeyAPI
             yield return AccessTools.DeclaredMethod(typeof(PowerSourceInteractionHandler), "Interact");
             yield return AccessTools.DeclaredMethod(typeof(PowerSourceInteractionHandler), "HasInteraction");
             yield return AccessTools.DeclaredMethod(typeof(PowerSourceInteractionHandler), "FormInteractionInfo");
+            yield return AccessTools.DeclaredMethod(typeof(PowerSourceInteractionHandler), "Interact2");
+            yield return AccessTools.DeclaredMethod(typeof(PowerSourceInteractionHandler), "HasInteraction2");
             yield return AccessTools.DeclaredMethod(typeof(ZombieCarrierInteractionHandler), "Interact");
             yield return AccessTools.DeclaredMethod(typeof(ZombieCarrierInteractionHandler), "HasInteraction");
             yield return AccessTools.DeclaredMethod(typeof(ZombieCarrierInteractionHandler), "FormInteractionInfo");

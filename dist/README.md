@@ -6,13 +6,13 @@ the mod defaults" button), checked with `python tools/check-dist.py`. The steps 
 
 | File | Version | Game build |
 |---|---|---|
-| `GK2DonkeyAPI.dll` | 0.45.4 (with Saddle Up 0.17.4; this release; before it 0.45.3 / 0.17.3, public 2026-11-18 on Nexus and the Workshop, built for 26734308 (1.012.9)) | 27081932 (1.013.4), built 2026-12-02 23:55 (`release.sh`; the game's 1.013 update disables every earlier build: the manifest for it, the fishing station and the alchemy chest, the Settings row's word in Japanese, Chinese and Korean; `docs/game-update-27081932.md`) |
-| `GK2SaddleUp.dll` | 0.17.4 (needs GK2 Donkey API 0.45.4 or newer; this release; before it 0.17.3, public 2026-11-18, mods/391 and the Workshop) | 27081932 (1.013.4), built 2026-12-02 23:55 (`release.sh`; the version raised with the API's) |
+| `GK2DonkeyAPI.dll` | 0.46.0 (with Saddle Up 0.18.0; this release; before it 0.45.4 / 0.17.4, public 2026-12-03 on Nexus and the Workshop, built for 27081932 (1.013.4)) | 27480838 (1.014.3), built 2026-12-19 11:54 (`release.sh`; the game's 1.014 update disables every earlier build: the manifest for it, the Zombie list and zombies on the cart, the power source's take-back, doors to another scene; `docs/game-update-27480838.md`, `docs/scene-doors.md`) |
+| `GK2SaddleUp.dll` | 0.18.0 (needs GK2 Donkey API 0.46.0 or newer; this release; before it 0.17.4, public 2026-12-03, mods/391 and the Workshop) | 27480838 (1.014.3), built 2026-12-19 11:54 (`release.sh`; the version raised with the API's, its code 0.17.4's) |
 | `GK2SaddleUpDragonsMountPack.dll` | 1.3.0 (needs GK2 Donkey API 0.40.0; its parts named, needing 0.44.0 for the names; this release; before it 1.2.0, public 2026-11-06, mods/420 and the Workshop) | the external pack: the dragon and its Mecha skin embedded, built 2026-11-11 evening (the committed build) |
 | `GK2SaddleUpCrittersMountPack.dll` | 1.0.0 (needs GK2 Donkey API 0.40.0; never released, as of 2026-11-06) | the external pack: the rat (cargo 2), snail (6) and worm (4) embedded, built 2026-10-29 14:37 |
 | `GK2SaddleUpDonkeySkinPack.dll` | 1.3.2 (needs GK2 Donkey API 0.40.0; each skin's parts their own colours, needing 0.44.0 for the rows; this release; before it 1.2.0, public 2026-11-06, mods/419 and the Workshop; 1.1.0 built 2026-11-01 and 1.3.0 built 2026-11-11 but never uploaded) | the external pack: the donkey's skins Hellfire, Royal Parade, Armored and Jester and Hellfire's effect embedded, built 2026-11-13 17:15 (the Jester's caparison swinging as it walks: its 8 walk frames; 1.3.1 built 2026-11-12 13:1x with Hellfire's rump fill fixed, committed with its zip, never uploaded) |
 
-The API DLL carries the list of every game member it uses (924 entries against this build); at start it compares
+The API DLL carries the list of every game member it uses (1027 entries against this build); at start it compares
 them with the installed game and decides per feature what a changed one means (`docs/dependency-check.md`).
 
 Players install both, each in its own folder: `BepInEx\plugins\GK2DonkeyAPI\` and `BepInEx\plugins\GK2SaddleUp\` (the
@@ -32,6 +32,14 @@ Royal Parade).
 
 What is new since 0.10.0 is CHANGELOG.md's Unreleased section (as of 2026-10-27). The mounts and skins are on for
 players since this version (0.10.0 shipped them off); which mounts a player has is which packs they installed.
+
+Sizes 2026-12-19 12:03 (the game's 1.014 update, Steam 27480838 / 1.014.3: GK2 Saddle Up 0.18.0 with GK2 Donkey API
+0.46.0 raised, the three packs their committed bytes; `bash tools/release.sh`, 32 of 32 release scans green, the API's
+manifest 1027 entries identical against the installed 1.014.3): `GK2-Saddle-Up-0.18.0.zip` 1,337,704 bytes
+(`GK2DonkeyAPI.dll` 3,659,264 bytes, `GK2SaddleUp.dll` 36,864, each with its `Languages\` of 11 files; its DLLs
+`dist/`'s byte for byte), staged with its `modinfo.json` in `workshop\GK2SaddleUp\` (4,111,625 bytes without the
+uploader's three files; its description 7,958 of 8,000 bytes). Every earlier zip in `release/` unchanged (sha256
+compared before and after). Uploaded: (the user's, to note here).
 
 Sizes 2026-11-18 22:14 (GK2 Saddle Up 0.17.3 with GK2 Donkey API 0.45.3 raised: the windows' title and bold fonts,
 every text at the font's size, the Settings window's rows; the three packs their committed bytes; `bash

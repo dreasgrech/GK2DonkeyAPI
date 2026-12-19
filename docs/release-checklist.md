@@ -499,6 +499,13 @@ commit `e16dd41`; docs/missing-skin.md section 8):
 - **Restore:** everything back, the saves identical; the five dev builds rebuilt (`--no-incremental`) and deployed at
   01:44.
 
+**Run 2026-12-19 (0.18.0 / API 0.46.0, game 1.014.3, 27480838).** A, fresh install (release DLLs, no cfgs, the two
+public packs): API 0.46.0 and Saddle Up 0.18.0 loaded, no "Dev tools unlocked", no warning or error from our mods, no
+`[Debug]` in the API cfg; ride, cart, park with H and the same cart back with G, the journal; the cfgs written have the
+same keys as the 0.17.1 fixture (it stands). B, over the tester's own Saddle Up cfg (L/H/G): loaded clean, the cart
+re-summoned with its cargo each time, no warning. Restore: "saves identical", RESTORED; the dev builds rebuilt
+(`--no-incremental`) and deployed. Doors to another scene in this round are covered by the self-tests (SceneDoorTests).
+
 ## 6. Versions, changelog and hand-off
 
 Released versions are never reused (0.9.0 went public 2026-10-16): a release with any change gets new numbers.
@@ -516,6 +523,7 @@ Released versions are never reused (0.9.0 went public 2026-10-16): a release wit
   release that heading becomes `<Saddle Up version> (GK2 Donkey API <version>), <date>` and a new empty Unreleased
   goes on top. Its "For players" part is the Nexus changelog text for that version.
 - **Hand-off**: the user commits, tags (`saddleup-<version>`; 0.9.0 is commit `6be69a2`) and uploads
-  `release/GK2-Saddle-Up-<version>.zip` with the changelog entry; the release notes name the game build (`27081932`,${1}  1.013.4 as of 2026-12-02) and what `docs/open-items.md` still lists as unseen in game. On the Steam Workshop (once
+  `release/GK2-Saddle-Up-<version>.zip` with the changelog entry; the release notes name the game build (`27480838`,
+  1.014.3 as of 2026-12-19) and what `docs/open-items.md` still lists as unseen in game. On the Steam Workshop (once
   the items exist): Shift+F11, the item's Upload button with `workshop/<Item>/` as its linked folder; the change
   note comes from `_changenote.txt`; a pack's Required item (GK2 Saddle Up) is set once on its Steam page.

@@ -27,10 +27,13 @@ namespace GK2DonkeyAPI
     // How many: the cart's inventory is sized per cart (ApplySlots, from General.CartSlots) when its view is prepared,
     // before anything carried over goes back on; the game's definition (npc_donkey.inventorySize = 2) is never touched.
     //
-    // Save safety: the donkey is a temp object, so its inventory never reaches a save. Everything is returned to the
-    // keeper (hands first, then dropped at his feet) whenever the ride ends (dismount, cleanup, sleep) and right
-    // before the game writes a save (prefix on SaveSystem.Save). Across a door with StayMountedThroughDoors the items
-    // are kept in memory and put back on the re-summoned cart.
+    // Save safety: the donkey is a temp object, so its inventory never reaches a save. The cargo belongs to the cart's
+    // instance and stays on it when the ride ends (the cart is left standing with it). Right before the game writes a
+    // save (prefix on SaveSystem.Save) every instance lends its cargo to the save as ground drops at its cart
+    // (Mount.LendCargoToSave) and takes them back right after; the side file names them, and the restore after a load
+    // takes each back onto its cart by its id (Persistence.TakeDropBack). Only the old summoned cart (an ephemeral
+    // instance) hands its cargo back to the keeper. Whenever a cart's view goes (a door, the cart asleep far away) its
+    // items are kept in memory (the rig's mirror) and put back on its next view (Attach).
     internal static partial class Cargo
     {
         internal const string CorpseId = "body_corpse";
@@ -313,6 +316,7 @@ namespace GK2DonkeyAPI
                     LoadFromHead("mount"); // a standing cart takes nothing (its view may spawn next to a keeper holding something)
                 }
                 RefreshViews();
+                ZombieListCart.Redraw(donkey); // a followed zombie carried over (a door, a load): the Zombie list's arrow over this new view
             }
 
             // There is no head storage while riding the cart: whatever allowed items the keeper holds go onto the cart
@@ -791,6 +795,7 @@ namespace GK2DonkeyAPI
                     inv.OnItemsRemove -= OnChanged;
                 }
                 subscribed = false;
+                ZombieListCart.Hide(donkey); // the Zombie list's arrow over this view goes with it
                 // Since game 1.012 a view's picture is borrowed from the game's shared pool (BigDropViewPools):
                 // back to it before the holder is destroyed, or the pool makes a new one for every cart that went.
                 foreach (DropViewAtomMesh v in views)
@@ -928,6 +933,7 @@ namespace GK2DonkeyAPI
                 {
                     owner.OnCargoChanged(); // refreshes the views and re-collects the lifted cart parts
                 }
+                ZombieListCart.Redraw(donkey); // a followed zombie came or went: the Zombie list's arrow over the cart (also while unloading)
                 if (owner.IsRidden)
                 {
                     RefreshTargetHint();
@@ -1481,6 +1487,14 @@ namespace GK2DonkeyAPI
                 // Walking the whole copy (380 transforms) each time was measured at the 1.4 ms of a new item; split, the walk
                 // is under 0.01 ms either way and the 1.4 is the game's Activate (it reads the name of and switches off
                 // every one of the ~370 item meshes to show one; 2026-11-09, docs/performance.md).
+                QuietShownParts(view);
+                return true;
+            }
+
+            // What is switched on in a view: on the cart's layer, its colliders off (a cargo picture is never walked into or
+            // clicked; the game's own pictures carry a collider each).
+            private void QuietShownParts(DropViewAtomMesh view)
+            {
                 int layer = container != null ? container.gameObject.layer : view.gameObject.layer;
                 foreach (Transform t in view.GetComponentsInChildren<Transform>(includeInactive: false))
                 {
@@ -1490,7 +1504,24 @@ namespace GK2DonkeyAPI
                 {
                     c.enabled = false;
                 }
-                return true;
+            }
+
+            // Since game 1.014 a zombie's view redraws itself when the event state changes (the player switches the game's
+            // temporary events setting; DropViewAtomMesh listens to TemporaryEventDates.OnEventStateChanged) and the head
+            // the game resolves is another: through ActivatePooledZombie, which switches the pose's collider on and sets
+            // the game's layer. The game says so after (OnZombieViewRebuilt): the cart's pass again. The stored head, and
+            // so the view's key, is the same; the picture is the game's, as on any draw (docs/game-update-27480838.md).
+            private void AfterGameRedraw(DropViewAtomMesh view)
+            {
+                try
+                {
+                    if (view == null || !view) return;
+                    QuietShownParts(view);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning($"Cargo: a cart zombie redrawn by the game could not be set back to the cart's layer; it may be clickable until the next draw. {e.GetType().Name}: {e.Message}");
+                }
             }
 
             private class Drawn
@@ -2016,6 +2047,7 @@ namespace GK2DonkeyAPI
                 {
                     c.enabled = false;
                 }
+                view.OnZombieViewRebuilt += () => AfterGameRedraw(view); // the game's own redraw of a zombie (1.014)
                 return view;
             }
 

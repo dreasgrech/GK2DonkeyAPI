@@ -10,6 +10,103 @@ straight away; at release that heading becomes the version and date (docs/releas
 
 ## Unreleased
 
+## 0.18.0 (GK2 Donkey API 0.46.0), 2026-12-19
+
+Built for game 1.014 (Steam 27480838, game 1.014.3, Unity 6000.3.30f1), which stopped 0.17.4 at start (three game
+members it uses were gone); the audit: `docs/game-update-27480838.md`.
+
+For players:
+
+- **The game's new Zombie list and zombies on the cart.** The list could not see a zombie riding on a cart: it called
+  it "nowhere" and offered to bring it back with the next corpse delivery, which would have dropped the zombie at the
+  morgue while the cart still carried it (one zombie in two places). A zombie on a cart is now listed in the area
+  where the cart stands, with the mount's name (the name you gave it, or the mount's own) where the list names a
+  zombie's workstation, and without the "bring back" button; and the delivery never drops a zombie that is on a cart,
+  whatever way it got on the waiting list (`ZombieListCart.cs`).
+- **Taking a zombie from a power source while riding** follows the cart's "zombies on the cart" setting again. Game
+  1.014 moved that take onto the Action key, which the mod did not watch: with zombies off the cart the zombie went
+  to the keeper's head and was laid on the ground.
+- **Zombies on the cart redrawn by the game** (since 1.014 a lying zombie redraws itself when the game's events
+  setting is switched, for the Christmas and Halloween heads) keep the cart's look: no collider switched on and the
+  cart's layer, as on every other draw.
+- **Following a zombie on the cart.** The Zombie list's Follow on a zombie riding on a cart now shows the arrow over
+  the cart, and it moves with the cart; set the zombie down and the arrow goes onto it on the ground. Before, Follow
+  showed no arrow at all.
+- **A zombie on the cart in a save from before game 1.014** is back on its cart after loading, even when the game's
+  save repair moved it a few steps. Before, it could be left lying on the ground beside the cart.
+- **Riding through a door that loads another scene.** With "stay mounted through doors" off, the ride now really ends
+  at every such door, also from a scene the game keeps loaded, and the mount and cart stay parked at that door. Before,
+  the ride could carry on in the new scene, and getting off there saved the mount in the wrong place.
+- **Leaving a building or dungeon that unloads** no longer ends the ride as if you had left the game (the mount used
+  to be left far away): the ride ends and the mount and cart wait at that door. **Map travel** to another area ends
+  the ride the same way. Babies set to follow you on foot now go through such a door with you, also when the ride ends
+  there (before, they stayed behind).
+
+For mod authors:
+
+- `Dismounted("scene changed")` or `("indoors")` is raised at the arrival, under the black screen, with the mount
+  already parked at the door in the scene left; `"left the game"` comes only when leaving to the menu or when the game
+  is gone. `IsMounted` stays true through a crossing's frames without a current scene; `IsGameReady` is false on those
+  frames only. A door that loads another scene may raise `Unhitched` followed by `Mounted(Ride)`.
+  `StayMountedThroughDoors` off applies to every cross-scene door and to map travel across scenes. No public member
+  changed (docs/scene-doors.md).
+
+Development:
+
+- Doors to another scene (docs/scene-doors.md; the faults B1-B3 measured by the self-test first): `SceneDoor.cs`, a
+  door record taken at the start of every teleport and one Teleport patch merging the chest's and the morgue's (the
+  chest's step stays the chest feature's own code, `CartChest.SetDownAtDoor`, so its game members freeze the chest
+  alone, never the mod);
+  `HandleSceneDoor` decides at the arrival (park at the door from the record's snapshot, move with a fresh view, or the
+  cart left at the door) in place of the dead-view re-summon; the registry's no-scene decision a separate function
+  (a crossing held, "left the game" only at the menu); the door's from-scene for the babies taken from the record
+  (B3). The scene-door self-tests now fail on wrong behaviour, with seven new scenarios (the defaults, indoors, the
+  cart left at the door, map travel, other to other, a refused teleport, the no-scene decision).
+- `ZombieListCart`: postfixes on `ZombieRoster.ShouldDrawTrackArrowOn` (a temporary Wgo whose cart holds a followed
+  zombie) and `ZombieRoster.RefreshVisual` (redraws the zombie's cart); `Cargo.Rig` redraws the cart's bubble on every
+  cargo change and at `Attach`, and hides it at `Detach`.
+- `Persistence.TakeDropBack` takes the side file's item by its GUID anywhere in the cart's scene, dropped or queued:
+  the game's 1.014 `RestoreLostZombieBodies` can move a lent zombie up to 4 onto its zombie's last spot, past the old
+  3-unit radius. Nearest copy first; a duplicate warns; taken more than 3 from the cart logs where it lay (a real
+  load's order of events); found only in another scene, it stays and is logged; `ZombieRoster.CancelReturn` as the
+  game's own pickup does. Dormant carts: an item of theirs set down again in their scene now goes back onto the cart
+  when the mod returns.
+- New self-tests: `ZombieListTests.FollowArrowOverTheCart`; `LentZombieTests.FixerAndTakeBack` (the game's save
+  fixer run over the test zombie alone, never the player's: a contrast case and lent far, near and past 3 from the
+  cart); `SceneDoorTests.ChestThroughSceneDoor` (a real crossing into another scene and back, the door taken from the
+  game's own door table, the chest set down at the cart in the door's frame; the ride, the cart's scene and a baby
+  through the door measured, the three suspected door faults B1-B3 of docs/game-update-27480838.md as INFO);
+  `DaySkipTests.ThreeDays` (three days of the game's rest with mounts out: in memory only, nothing saved, checked
+  against the save folder; the clock, the ride ended by the rest, carts unmoved with their items, frame times). The
+  last two run near the end of a full run, each in its own group.
+- `SceneDoorTests.RideThroughSceneDoor`: the same door ridden through with riding and the cart allowed indoors (a
+  test donkey with its cart and a baby), in two legs: stay-mounted off, straight back; on, got off over there, called
+  and ridden there, ridden back. It exercises the suspected door faults B1-B3 for real (the ridden mount's scene
+  against the keeper's and what Park keeps over there; how the ride ends leaving a scene that unloads; the door the
+  babies read) as INFO `door-B1:`..`door-B3:` with a verdict each, never a FAIL. Both door rounds now FAIL if a test
+  mount is still registered after their clean-up.
+- Stale texts: `CartChest.cs` header and `Patches.cs` save-patch comment (the door sets the chest down, nothing is
+  refused), the `Cargo.cs` save-safety comment, `docs/portable-chest.md` door lines, `docs/zombies-on-cart.md` §1,
+  `docs/persistence.md` and `docs/api.md` (the reclaim).
+- Dev code onto the game's new head swap (`TemporaryEventHeadSkinOverride.Resolve` serves Halloween and Christmas):
+  `Dev/HalloweenSwap.cs` became `Dev/EventHeadSwap.cs` (forces either event's table or none); new scenarios
+  "a zombie with the game's Christmas head on the cart" (with the game's own redraw of it: the event head shown, no
+  collider on) and "a zombie on the cart in the game's Zombie list"; the Halloween probe measures both tables.
+- New scenarios in place of hand checks: a worker taken back from a power source and from a fishing station while
+  riding (each station one of the game's own definitions of its kind, put down beside the keeper, a test zombie seated
+  the game's way; refused with "Zombies ride on the cart" off, onto the cart with it on;
+  `Dev/StationTakeBackTests.cs`), and the alchemy tower's chest refused on the cart (in "chest: the ride"). The power
+  source test works a carousel, the power source zombies work (the `zombie_source` models have no zombie dock in
+  1.013.5 or 1.014; docs/game-update-27480838.md, "The power source test"). New `tools/game-old-bundle.py`: the
+  bundle that held an asset in an earlier game version.
+- `tests/CecilScan-DonkeyAPI`: every game method that takes a worker back from its station
+  (`PutZombieFromGameSceneToStoreForPlayer`) must be a target of `ZombieStations_TakeBack_Patch` with its question
+  (`Interact` with `HasInteraction`, `Interact2` with `HasInteraction2`); read from the built patch, so the next game
+  update that moves a take is named by the scan.
+- `tools/game-asset-diff.py`: no rename limit, and the bundles git leaves unpaired are paired by the asset paths
+  inside them (on 1.014 it had read 677 of 2,671 changed files, the character atlas among the unread).
+  `tools/build-all-nodeploy.sh`: the compile check of every project of ours, nothing deployed.
+
 ## 0.17.4 (GK2 Donkey API 0.45.4), 2026-12-03
 
 Uploaded 2026-12-03 (`33d5dfd`, tag `saddleup-0.17.4`; rehearsed as a fresh install and over the user's 0.17.3
