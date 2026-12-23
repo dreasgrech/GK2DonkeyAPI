@@ -57,7 +57,7 @@ library's checkout (an auto-property); the bench builds with 0 warnings.
 
 ## In the game
 
-Nothing to check by hand. The next full suite run (API and Event Decorations) on 1.014.4 confirms it.
+Nothing to check by hand. Confirmed in the game 2026-12-22: the full bench run (API, Event Decorations and the rest, 4 suites, 286 tests) on 1.014.4: 2,701 passed, 0 failed, 0 warnings, 4 skips (the two map travels: no map point in another scene; the Santa-hat person and zombie: none loaded in view).
 
 ## Files
 
